@@ -303,13 +303,19 @@ nav button.on{background:linear-gradient(180deg,#ffc65c,#f0a020 60%,#c97d0a);col
 </section>
 <section id="fixos" class="hide">
  <div class="card">
-  <div class="mut" style="margin-bottom:10px">Contas fixas do casal (aluguel, luz, internet…). Ficam fora do orçamento do anel.</div>
+  <div class="mut" style="margin-bottom:10px">Contas que se repetem todo mês (aluguel, luz, academia…). Ficam fora do orçamento do anel. As marcadas "Só minha" só você vê.</div>
   <div class="fx-tot" id="fxTot"></div>
  </div>
  <div class="card" id="fxList"></div>
  <div class="card">
+  <label>De quem é esta conta?</label>
+  <div class="seg" id="fxScopeSeg">
+   <button type="button" data-s="casal" class="on">👫 Do casal<small>os dois veem</small></button>
+   <button type="button" data-s="eu">🔒 Só minha<small>só você vê</small></button>
+  </div>
+  <input type="hidden" id="fxScope" value="casal">
   <div class="grid">
-   <div><label>Conta</label><input id="fxName" value="Aluguel"></div>
+   <div><label>Conta</label><input id="fxName" placeholder="ex.: Aluguel, Academia"></div>
    <div><label>Valor mensal</label><input id="fxAmount" type="number" step="0.01" inputmode="decimal" placeholder="ex.: 1800"></div>
    <div><label>Moeda</label><select id="fxCur" class="cursel"></select></div>
    <div><label>Dia do vencimento</label><input id="fxDay" type="number" min="1" max="31" inputmode="numeric" placeholder="ex.: 1"></div>
@@ -422,6 +428,9 @@ nav button{font-size:13px;gap:5px;padding:10px 4px}
 .form-box .grid{grid-template-columns:1fr}
 input[type=date]{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;display:block;text-align:left}
 input[type=date]::-webkit-date-and-time-value{text-align:left}
+.fx-tot{display:grid!important;grid-template-columns:repeat(3,1fr);gap:8px}
+.fx-split{grid-column:1/-1;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:6px}
+.fx-split .chip b{display:inline;font-size:13px;margin:0}
 .hrow{display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:12px 0;border-bottom:1px solid #1c2420;align-items:start}
 .hrow:last-child{border-bottom:0}
 .hname{font-weight:700;font-size:15px}
@@ -524,7 +533,7 @@ const fb=initializeApp(window.FIREBASE_CONFIG);
 const auth=getAuth(fb);
 const db=initializeFirestore(fb,{localCache:persistentLocalCache()});
 
-let me=null, casalRows=[], meusRows=[], fixosRows=[], parcRows=[], profiles={}, orc={}, pendingItems=[], unsubs=[], parcUnsub=null;
+let me=null, casalRows=[], meusRows=[], fixosRows=[], fxCasal=[], fxMeus=[], parcRows=[], profiles={}, orc={}, pendingItems=[], unsubs=[], parcUnsub=null;
 
 /* ---------- login ---------- */
 let creating=false;
@@ -569,7 +578,9 @@ onAuthStateChanged(auth,u=>{
   const fail=e=>{ $('gFoot').innerHTML='<span style="color:var(--warn)">Sem acesso aos dados: '+esc(e.code||e.message)+'</span>'; };
   unsubs.push(onSnapshot(collection(db,'casal'),s=>{casalRows=s.docs.map(d=>({...d.data(),id:d.id,_tipo:'casal'}));renderAll();},fail));
   unsubs.push(onSnapshot(collection(db,'users',u.uid,'gastos'),s=>{meusRows=s.docs.map(d=>({...d.data(),id:d.id,_tipo:'eu'}));renderAll();},fail));
-  unsubs.push(onSnapshot(collection(db,'fixos'),s=>{fixosRows=s.docs.map(d=>({...d.data(),id:d.id}));renderFixos();renderCal();},()=>{}));
+  const mergeFx=()=>{fixosRows=[...fxCasal,...fxMeus];renderFixos();renderCal();renderDay();};
+  unsubs.push(onSnapshot(collection(db,'fixos'),s=>{fxCasal=s.docs.map(d=>({...d.data(),id:d.id,_tipo:'casal'}));mergeFx();},()=>{}));
+  unsubs.push(onSnapshot(collection(db,'users',u.uid,'fixos'),s=>{fxMeus=s.docs.map(d=>({...d.data(),id:d.id,_tipo:'eu'}));mergeFx();},()=>{}));
   unsubs.push(onSnapshot(collection(db,'profiles'),s=>{profiles={};s.docs.forEach(d=>profiles[d.id]=d.data());onProfiles();},()=>{}));
   unsubs.push(onSnapshot(doc(db,'config','orc-'+today().slice(0,7)),s=>{orc=s.exists()?s.data():{};renderGauge();},()=>{}));
 });
@@ -948,14 +959,14 @@ function buildSummary(){
   const m=$('month').value, inc=$('shareMine').checked;
   const [yy,mm]=m.split('-'); const nome=new Date(+yy,+mm-1,1).toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
   const rows=[...casalRows,...(inc?meusRows:[])].filter(r=>String(r.date||'').startsWith(m));
-  const curs=[...new Set([...rows.map(r=>r.currency),...fixosRows.map(f=>f.currency)])];
+  const curs=[...new Set([...rows.map(r=>r.currency),...fixosRows.filter(f=>f._tipo==='casal'||inc).map(f=>f.currency)])];
   const L=[]; L.push('💰 *Gastos de '+nome+'*'); L.push('');
   if(!curs.length){ L.push('Nenhum gasto lançado neste mês.'); }
   curs.forEach(cur=>{
     const F=v=>fmt(v,cur), rs=rows.filter(r=>r.currency===cur);
     const sum=a=>a.reduce((s,r)=>s+(+r.amount||0),0);
     const tc=sum(rs.filter(r=>r._tipo==='casal')), tp=sum(rs.filter(r=>r._tipo==='eu'));
-    const fx=fixosRows.filter(f=>f.currency===cur), tf=fx.reduce((s,f)=>s+(+f.amount||0),0);
+    const fx=fixosRows.filter(f=>f.currency===cur&&(f._tipo==='casal'||inc)), tf=fx.reduce((s,f)=>s+(+f.amount||0),0);
     if(curs.length>1) L.push('— '+cur+' —');
     L.push('👫 Casal: '+F(tc));
     if(inc) L.push('🔒 Meus individuais: '+F(tp));
@@ -987,30 +998,43 @@ $('shareModal').onclick=e=>{ if(e.target===$('shareModal')) $('shareModal').clas
 $('shareCopy').onclick=async()=>{ try{ await navigator.clipboard.writeText($('sharePrev').textContent); $('shareCopy').textContent='Copiado ✓'; setTimeout(()=>$('shareCopy').textContent='Copiar texto',2000);}catch(_){ $('shareCopy').textContent='Selecione e copie'; } };
 
 /* ---------- contas fixas ---------- */
+const fxRef=f=>f._tipo==='eu'?doc(db,'users',me.uid,'fixos',f.id):doc(db,'fixos',f.id);
 function renderFixos(){
   if(!me) return;
   const m=today().slice(0,7), td=+today().slice(8,10), curs=[...new Set(fixosRows.map(f=>f.currency))];
-  $('fxTot').innerHTML=curs.length?curs.map(cur=>{const rs=fixosRows.filter(f=>f.currency===cur);const tot=rs.reduce((s,f)=>s+(+f.amount||0),0);const paid=rs.filter(f=>(f.paidMonths||[]).includes(m)).reduce((s,f)=>s+(+f.amount||0),0);
-    return `<div><span class="mut">Total fixo</span><b>${esc(fmt(tot,cur))}</b></div><div><span class="mut">Pago</span><b>${esc(fmt(paid,cur))}</b></div><div><span class="mut">A pagar</span><b>${esc(fmt(tot-paid,cur))}</b></div>`;}).join(''):'<div class="mut">Nenhuma conta fixa ainda. Adicione o aluguel abaixo.</div>';
+  const sum=a=>a.reduce((s,f)=>s+(+f.amount||0),0);
+  $('fxTot').innerHTML=curs.length?curs.map(cur=>{const rs=fixosRows.filter(f=>f.currency===cur);const tot=sum(rs);const paid=sum(rs.filter(f=>(f.paidMonths||[]).includes(m)));
+    const tc=sum(rs.filter(f=>f._tipo==='casal')), tm=sum(rs.filter(f=>f._tipo==='eu'));
+    return `<div><span class="mut">Total fixo</span><b>${esc(fmt(tot,cur))}</b></div><div><span class="mut">Pago</span><b>${esc(fmt(paid,cur))}</b></div><div><span class="mut">A pagar</span><b>${esc(fmt(tot-paid,cur))}</b></div>
+      <div class="fx-split"><span class="chip">👫 Casal <b>${esc(fmt(tc,cur))}</b></span><span class="chip">🔒 Só minhas <b>${esc(fmt(tm,cur))}</b></span></div>`;}).join(''):'<div class="mut">Nenhuma conta fixa ainda. Adicione abaixo.</div>';
   const rows=[...fixosRows].sort((a,b)=>(a.day||0)-(b.day||0));
   $('fxList').innerHTML=rows.length?rows.map(f=>{const p=(f.paidMonths||[]).includes(m);
     const tag=p?'<span class="tag ok">pago</span>':(+f.day<td?'<span class="tag late">atrasado</span>':'<span class="tag due">vence dia '+esc(f.day)+'</span>');
-    return `<div class="row"><div><div>${esc(f.name)}${tag}</div><div class="mut">todo dia ${esc(f.day)} · casal</div></div><div style="text-align:right"><b>${esc(fmt(f.amount,f.currency))}</b>
-      <div style="margin-top:6px;display:flex;gap:6px;justify-content:flex-end"><button class="ghost" data-fxpay="${esc(f.id)}" style="padding:3px 8px;font-size:11px">${p?'desmarcar':'marcar pago'}</button>
-      <button class="ghost" data-fxdel="${esc(f.id)}" style="padding:3px 8px;font-size:11px">apagar</button></div></div></div>`;}).join(''):'<div class="mut">Nada por aqui.</div>';
-  $('fxList').querySelectorAll('[data-fxpay]').forEach(b=>b.onclick=async()=>{const f=fixosRows.find(x=>x.id===b.dataset.fxpay);if(!f)return;const s=new Set(f.paidMonths||[]);s.has(m)?s.delete(m):s.add(m);
-    try{await setDoc(doc(db,'fixos',f.id),{...f,paidMonths:[...s]});}catch(e){b.textContent='erro';}});
-  $('fxList').querySelectorAll('[data-fxdel]').forEach(b=>b.onclick=async()=>{if(!b.dataset.armed){b.dataset.armed=1;b.textContent='confirmar?';return;}
-    try{await deleteDoc(doc(db,'fixos',b.dataset.fxdel));}catch(e){b.textContent='erro';}});
+    const canMove=f._tipo==='casal'&&f.by===me.uid;
+    return `<div class="hrow"><div class="hinfo"><div class="hname">${esc(f.name)} ${tag}</div><div class="mut">todo dia ${esc(f.day)} · <span class="pill ${f._tipo==='eu'?'eu':''}" style="margin:0">${f._tipo==='eu'?'🔒 só minha':'👫 casal'}</span></div></div>
+      <b class="hamt">${esc(fmt(f.amount,f.currency))}</b>
+      <div class="hacts"><button class="ghost" data-fxpay="${esc(f.id)}" data-t="${f._tipo}">${p?'↩ Desmarcar':'✓ Marcar pago'}</button>${canMove?`<button class="ghost" data-fxmove="${esc(f.id)}">🔒 P/ só minha</button>`:''}<button class="ghost" data-fxdel="${esc(f.id)}" data-t="${f._tipo}">🗑 Apagar</button></div></div>`;}).join(''):'<div class="mut">Nada por aqui.</div>';
+  const find=(id,t)=>fixosRows.find(x=>x.id===id&&(!t||x._tipo===t));
+  const clean=f=>{const c={...f};delete c._tipo;return c;};
+  const arm=b=>{if(b.dataset.armed)return true;b.dataset.armed=1;b.textContent='confirmar?';setTimeout(()=>{delete b.dataset.armed;},4000);return false;};
+  $('fxList').querySelectorAll('[data-fxpay]').forEach(b=>b.onclick=async()=>{const f=find(b.dataset.fxpay,b.dataset.t);if(!f)return;const s=new Set(f.paidMonths||[]);s.has(m)?s.delete(m):s.add(m);
+    try{await setDoc(fxRef(f),{...clean(f),paidMonths:[...s]});}catch(e){b.textContent='erro';}});
+  $('fxList').querySelectorAll('[data-fxdel]').forEach(b=>b.onclick=async()=>{if(!arm(b))return;const f=find(b.dataset.fxdel,b.dataset.t);if(!f)return;
+    try{await deleteDoc(fxRef(f));}catch(e){b.textContent='erro';}});
+  $('fxList').querySelectorAll('[data-fxmove]').forEach(b=>b.onclick=async()=>{if(!arm(b))return;const f=find(b.dataset.fxmove,'casal');if(!f)return;
+    try{await setDoc(doc(db,'users',me.uid,'fixos',f.id),clean(f));await deleteDoc(doc(db,'fixos',f.id));}catch(e){b.textContent='erro';}});
 }
+function setFxScope(s){$('fxScope').value=s;document.querySelectorAll('#fxScopeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.s===s));}
+document.querySelectorAll('#fxScopeSeg button').forEach(b=>b.onclick=()=>setFxScope(b.dataset.s));
 $('fxSave').onclick=async()=>{
   const name=$('fxName').value.trim(), amount=parseFloat($('fxAmount').value), day=parseInt($('fxDay').value,10);
   if(!name){$('fxMsg').textContent='Dê um nome à conta.';return;}
   if(!(amount>0)){$('fxMsg').textContent='Informe o valor mensal.';return;}
   if(!(day>=1&&day<=31)){$('fxMsg').textContent='Dia entre 1 e 31.';return;}
+  const mine=$('fxScope').value==='eu';
   const f={id:uid(),name,amount,currency:$('fxCur').value,day,by:me.uid,paidMonths:[],createdAt:new Date().toISOString()};
-  setDoc(doc(db,'fixos',f.id),f).catch(e=>{$('fxMsg').textContent='Erro: '+(e.code||e.message);});
-  $('fxMsg').textContent='Adicionada ✓';['fxAmount','fxDay','fxName'].forEach(i=>$(i).value='');
+  setDoc(mine?doc(db,'users',me.uid,'fixos',f.id):doc(db,'fixos',f.id),f).catch(e=>{$('fxMsg').textContent='Erro: '+(e.code||e.message);});
+  $('fxMsg').textContent=(mine?'Conta só sua adicionada ✓':'Conta do casal adicionada ✓');['fxAmount','fxDay','fxName'].forEach(i=>$(i).value='');
 };
 
 /* ---------- voltar (botões + gesto de voltar do celular) ---------- */
