@@ -1,6 +1,6 @@
 // Guarda a "casca" do app para abrir rápido e funcionar sem internet.
 // Os dados vêm do Firebase, que tem cache próprio.
-const CACHE = 'gastos-v8';
+const CACHE = 'gastos-v9';
 const SHELL = ['./', 'index.html', 'config.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/logo-round.png'];
 self.addEventListener('install', e => {
