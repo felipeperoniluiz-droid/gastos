@@ -478,7 +478,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const fmt=(v,cur)=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:cur||'EUR'}).format(Number(v)||0);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const today=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);};
-const CATS=['Mercado','Restaurante','Transporte','Casa','Saúde','Lazer','Outros'];
+const CATS=['Mercado','Restaurante','Delivery','Transporte','Casa','Saúde','Lazer','Outros'];
 CATS.forEach(c=>$('cat').insertAdjacentHTML('beforeend',`<option>${esc(c)}</option>`));
 
 if(!window.FIREBASE_CONFIG||String(window.FIREBASE_CONFIG.apiKey).startsWith('COLE')){
@@ -607,15 +607,91 @@ async function readAI(file){
     return true;
   }catch(e){ $('ocr').textContent='IA indisponível ('+(e.name==='AbortError'?'tempo esgotado':e.message)+'). Usando leitura simples…'; return false; }
 }
+// Interpretador de texto de recibo (OCR) — mesma função vai para o app.
+function parseReceipt(t, now){
+  now = now || new Date();
+  const lines = t.split('\n').map(s=>s.trim()).filter(Boolean);
+  const low = t.toLowerCase();
+  const out = {};
+  // ---- valor ----
+  const num = s => { let m=s.replace(/\s/g,''); m=/,\d{2}$/.test(m)?m.replace(/\./g,'').replace(',','.'):m.replace(/,/g,''); const n=parseFloat(m); return isNaN(n)?null:n; };
+  const amountIn = l => { const ms=l.match(/\d{1,3}(?:[.\s]\d{3})*[.,]\d{2}(?!\d)/g); return ms? num(ms[ms.length-1]) : null; };
+  const tiers = [
+    /(amount paid|total paid|total a pagar|valor a pagar|valor pago|total pago|grand total|order total|total da compra|valor total|total geral|a pagar)/i,
+    /^\s*total\b|\btotal\s*[:€$£r]|\btotal\s*eur|\btotal\s*\d/i,
+    /total/i
+  ];
+  for (const re of tiers){
+    const l=[...lines].reverse().find(x=>re.test(x)&&amountIn(x)!=null);
+    if(l){ out.total=amountIn(l); break; }
+  }
+  // ---- moeda ----
+  if(/r\$|\bbrl\b/i.test(t)) out.currency='BRL';
+  else if(/€|\beur\b/i.test(t)) out.currency='EUR';
+  else if(/£|\bgbp\b/i.test(t)) out.currency='GBP';
+  // ---- data ----
+  const MES={jan:1,janeiro:1,january:1,fev:2,feb:2,fevereiro:2,february:2,mar:3,'março':3,marco:3,march:3,abr:4,apr:4,abril:4,april:4,mai:5,may:5,maio:5,jun:6,junho:6,june:6,jul:7,julho:7,july:7,ago:8,aug:8,agosto:8,august:8,set:9,sep:9,sept:9,setembro:9,september:9,out:10,oct:10,outubro:10,october:10,nov:11,novembro:11,november:11,dez:12,dec:12,dezembro:12,december:12};
+  const pad=n=>String(n).padStart(2,'0');
+  const fix=(y,m,d)=>{ if(!(m>=1&&m<=12&&d>=1&&d<=31)) return null; if(!y){ y=now.getFullYear(); const c=new Date(y,m-1,d); if(c>now) y--; } if(y<100) y+=2000; return `${y}-${pad(m)}-${pad(d)}`; };
+  let dt=null, m;
+  if((m=t.match(/\b(\d{4})-(\d{2})-(\d{2})\b/))) dt=fix(+m[1],+m[2],+m[3]);
+  if(!dt&&(m=t.match(/\b(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})\b/))) dt=fix(+m[3],+m[2],+m[1]);
+  const mn='('+Object.keys(MES).sort((a,b)=>b.length-a.length).join('|')+')';
+  if(!dt&&(m=t.match(new RegExp(mn+'\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s+(\\d{4}))?','i')))) dt=fix(m[3]?+m[3]:0,MES[m[1].toLowerCase()],+m[2]);
+  if(!dt&&(m=t.match(new RegExp('(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:de\\s+)?'+mn+'\\.?(?:\\s+(?:de\\s+)?(\\d{4}))?','i')))) dt=fix(m[3]?+m[3]:0,MES[m[2].toLowerCase()],+m[1]);
+  if(dt) out.date=dt;
+  // ---- loja / plataforma ----
+  const PLAT=[[/uber\s*eats/i,'Uber Eats'],[/deliveroo/i,'Deliveroo'],[/just\s*eat/i,'Just Eat'],[/\bifood\b/i,'iFood'],[/\brappi\b/i,'Rappi'],[/glovo/i,'Glovo'],[/bolt\s*food/i,'Bolt Food']];
+  const plat=(PLAT.find(([re])=>re.test(t))||[])[1];
+  const from=t.match(/(?:ordering from|order from|pedido de|pedido em|thanks for ordering from)\s+([^\n@]{3,40})/i);
+  let rest=from&&from[1].replace(/\s{2,}/g,' ').trim();
+  if(rest&&/[a-z]{3}/i.test(rest)&&!/ ag | hs /i.test(' '+rest+' ')) out.store=plat?`${rest} (${plat})`:rest;
+  else if(plat) out.store=plat;
+  else {
+    const KNOWN=[[/tesco/i,'Tesco'],[/lidl/i,'Lidl'],[/aldi/i,'Aldi'],[/dunnes/i,'Dunnes Stores'],[/supervalu/i,'SuperValu'],[/centra/i,'Centra'],[/spar\b/i,'Spar'],[/marks\s*&?\s*spencer|m&s/i,'M&S'],[/penneys|primark/i,'Penneys'],[/boots/i,'Boots'],[/pingo\s*doce/i,'Pingo Doce'],[/continente/i,'Continente'],[/carrefour/i,'Carrefour'],[/p[aã]o de a[cç][uú]car/i,'Pão de Açúcar'],[/assa[ií]/i,'Assaí'],[/atacad[aã]o/i,'Atacadão'],[/extra\b/i,'Extra'],[/mcdonald/i,"McDonald's"],[/burger king/i,'Burger King'],[/starbucks/i,'Starbucks']];
+    const k=KNOWN.find(([re])=>re.test(t));
+    if(k) out.store=k[1];
+    else { const first=lines.find(l=>/[a-zà-ú]{3}/i.test(l)&&!/(cnpj|cpf|nif|vat|tel|rua|street|road|recibo|receipt|cupom|nota|fiscal)/i.test(l)); if(first) out.store=first.slice(0,40); }
+  }
+  // ---- categoria / necessidade ----
+  const isDelivery=!!plat||/delivery|entrega|takeaway|take away/i.test(t);
+  const isFood=/burger|pizza|restaurant|restaurante|cafe|café|coffee|kebab|sushi|chicken|frango|lanche|bar\b/i.test(t);
+  if(isDelivery) { out.category='Delivery'; out.necessity='supérfluo'; }
+  else if(isFood) { out.category='Restaurante'; out.necessity='supérfluo'; }
+  else if(/tesco|lidl|aldi|dunnes|supervalu|centra|spar|supermerc|mercado|pingo doce|continente|carrefour/i.test(t)) out.category='Mercado';
+  else if(/pharmacy|farm[aá]cia|boots|chemist/i.test(t)) out.category='Saúde';
+  // ---- itens (linhas "2 x Produto ... 32,00") ----
+  const items=[];
+  for(let i=0;i<lines.length;i++){
+    const l=lines[i]; const a=amountIn(l);
+    if(a==null||/(sub)?total|amount|paid|pagar|pago|troco|change|vat|iva|tax|desconto|discount|cart[aã]o|card|cash|dinheiro/i.test(l)) continue;
+    let name=l.replace(/[€$£]|r\$|eur/ig,'').replace(/\d{1,3}(?:[.\s]\d{3})*[.,]\d{2}(?!\d)/g,'').trim();
+    const nx=lines[i+1]; if(nx&&amountIn(nx)==null&&/^[A-Za-zÀ-ú]/.test(nx)&&nx.length<30&&!/(subtotal|total|placed|due)/i.test(nx)) name+=' '+nx;
+    name=name.replace(/^[^A-Za-z0-9À-ú]+/,'').replace(/\s[^A-Za-z0-9À-ú\s]{1,2}(?=\s)/g,' ').replace(/\s{2,}/g,' ').trim();
+    if(/[a-zà-ú]{3}/i.test(name)) items.push({name:name.slice(0,60),amount:a,necessity:out.necessity||'essencial'});
+  }
+  if(items.length) out.items=items;
+  return out;
+}
+
+function orientedCanvas(file,max=2000){return new Promise((ok,err)=>{const img=new Image();img.onload=()=>{const k=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));const c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);const x=c.getContext('2d');x.filter='grayscale(1) contrast(1.25)';x.drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(img.src);ok(c);};img.onerror=err;img.src=URL.createObjectURL(file);});}
 async function readSimple(file){
+  $('ocr').textContent='Lendo a nota… (a primeira leitura pode levar alguns segundos)';
   try{
     await loadScript('https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.0.4/tesseract.min.js');
-    const res=await Tesseract.recognize(file,'por+eng'); const t=res.data.text||'';
-    const d=t.match(/(\d{2})[\/.\-](\d{2})[\/.\-](\d{2,4})/);
-    if(d){const y=d[3].length===2?'20'+d[3]:d[3];$('date').value=`${y}-${d[2]}-${d[1]}`;}
-    const line=t.split('\n').reverse().find(l=>/total/i.test(l)&&/\d[.,]\d{2}/.test(l));
-    if(line){let m=line.match(/\d+(?:[.\s]\d{3})*[.,]\d{2}/g).pop().replace(/\s/g,'');m=/,\d{2}$/.test(m)?m.replace(/\./g,'').replace(',','.'):m.replace(/,/g,'');$('amount').value=parseFloat(m).toFixed(2);}
-    $('ocr').textContent=(line?'Total lido.':'Total não encontrado, digite.')+' Confira antes de lançar.';
+    const canvas=await orientedCanvas(file);   // o navegador já endireita a foto ao desenhar
+    const res=await Tesseract.recognize(canvas,'eng+por');
+    const d=parseReceipt(res.data.text||'');
+    if(d.date) $('date').value=d.date;
+    if(d.total>0) $('amount').value=d.total.toFixed(2);
+    if(d.store) $('store').value=d.store.slice(0,40);
+    if(d.currency&&[...$('cur').options].some(o=>o.value===d.currency)) $('cur').value=d.currency;
+    if(d.category&&[...$('cat').options].some(o=>o.value===d.category)) $('cat').value=d.category;
+    if(d.necessity) $('nec').value=d.necessity;
+    pendingItems=d.items||[];
+    if(pendingItems.length){ $('ocrText').textContent=pendingItems.map(i=>`${i.necessity==='supérfluo'?'◇':'◆'} ${i.name} — ${i.amount.toFixed(2)}`).join('\n'); $('ocrText').classList.remove('hide'); }
+    const got=[d.total>0?'valor':null,d.date?'data':null,d.store?'local':null].filter(Boolean);
+    $('ocr').textContent=(got.length?'Li: '+got.join(', ')+'.':'Não consegui ler esta nota. Preencha à mão.')+(d.total>0?' Confira antes de lançar.':' Digite o valor.');
   }catch(_){ $('ocr').textContent='Não consegui ler a foto. Preencha à mão.'; }
 }
 $('photo').onchange=async e=>{
