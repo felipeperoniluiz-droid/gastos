@@ -189,7 +189,7 @@ nav button.on{background:linear-gradient(180deg,#ffc65c,#f0a020 60%,#c97d0a);col
  <div class="card">
   <div class="cal-head"><button class="ghost" id="calPrev">‹</button><b id="calTitle"></b><button class="ghost" id="calNext">›</button></div>
   <div class="cal-grid" id="calGrid"></div>
-  <div id="calDay" class="mut" style="margin-top:12px"></div>
+  <div class="mut" style="margin-top:12px">Toque em um dia para ver os lançamentos.</div>
  </div>
 </section>
 
@@ -202,6 +202,14 @@ nav button.on{background:linear-gradient(180deg,#ffc65c,#f0a020 60%,#c97d0a);col
   <button type="button" class="mbtn" data-cam="casal"><span>👫</span><b>Modo casal</b><small>Entra no gasto dos dois. Os dois veem.</small></button>
   <button type="button" class="mbtn" data-cam="eu"><span>🔒</span><b>Modo individual</b><small>Só você vê este gasto.</small></button>
   <button type="button" class="ghost" id="camCancel" style="width:100%;margin-top:6px">Cancelar</button>
+ </div>
+</div>
+
+<div id="dayModal" class="modal hide" role="dialog" aria-modal="true" aria-labelledby="dayTitle">
+ <div class="modal-box day-box">
+  <div class="day-head"><h2 id="dayTitle"></h2><button type="button" class="ghost" id="dayClose" aria-label="Fechar">✕</button></div>
+  <div id="dayTot" class="day-tot"></div>
+  <div id="dayList" class="day-list"></div>
  </div>
 </div>
 
@@ -319,6 +327,24 @@ nav button{font-size:13px;gap:5px;padding:10px 4px}
 .mbtn small{font-size:12px;font-weight:500;opacity:.8}
 .mbtn[data-cam=eu]{background:linear-gradient(180deg,#141a1d,#0d1114);color:#cfeed6;border:1px solid rgba(79,220,111,.5);box-shadow:0 5px 0 #050706,0 0 14px -4px rgba(79,220,111,.35)}
 @media (prefers-reduced-motion:reduce){.modal-box{animation:none}}
+.day-box{text-align:left;max-height:85vh;display:flex;flex-direction:column}
+.day-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
+.day-head h2{margin:0;font-size:18px;color:#ffe08a}
+.day-head button{padding:6px 12px}
+.day-tot{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.day-list{overflow-y:auto;-webkit-overflow-scrolling:touch;margin:0 -4px;padding:0 4px}
+.dcard{background:#0a0d10;border:1px solid #1f2924;border-radius:14px;padding:12px;margin-bottom:10px}
+.dcard .top{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.dcard .top b{font-size:17px;color:#fff}
+.dcard .amt{font-size:18px;font-weight:700;color:var(--gold)}
+.dcard .meta{font-size:12px;color:var(--mut);margin-top:4px}
+.dcard .items{margin-top:8px;border-top:1px solid #1c2420;padding-top:6px;font-size:13px}
+.dcard .items div{display:flex;justify-content:space-between;gap:8px;padding:2px 0}
+.dcard .items .sup{color:#f5c060}
+.dcard .acts{display:flex;gap:6px;justify-content:flex-end;margin-top:10px}
+.dcard .acts button{padding:5px 10px;font-size:12px}
+.pill{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid #2b3a31;color:#a9d9b4;margin-left:6px}
+.pill.eu{border-color:rgba(232,173,53,.45);color:#f5c060}
 </style>
 <script src="config.js"></script>
 <script type="module">
@@ -489,7 +515,7 @@ $('orcSave').onclick=async()=>{
 
 /* ---------- render ---------- */
 const all=()=>[...casalRows,...meusRows];
-function renderAll(){renderGauge();renderCal();renderMonth();renderHist();renderFixos();}
+function renderAll(){renderGauge();renderCal();renderMonth();renderHist();renderFixos();renderDay();}
 const GC=2*Math.PI*80;
 function renderGauge(){
   const m=today().slice(0,7), t=today(), cur=$('orcCur').value;
@@ -520,9 +546,8 @@ function renderCal(){
     h+=`<div class="cal-cell ${l.length?'has':''} ${iso===td?'today':''} ${calSel===d?'sel':''}" data-d="${d}"><div class="d">${d}</div>${fx}${l.slice(0,2).map(r=>'<span class="s">'+esc(r.store)+'</span>').join('')}${l.length>2?'<span class="s">+'+(l.length-2)+'</span>':''}</div>`;
   }
   $('calGrid').innerHTML=h;
-  $('calGrid').querySelectorAll('[data-d]').forEach(el=>el.onclick=()=>{calSel=+el.dataset.d;renderCal();});
+  $('calGrid').querySelectorAll('[data-d]').forEach(el=>el.onclick=()=>{calSel=+el.dataset.d;renderCal();openDay(key+'-'+String(calSel).padStart(2,'0'));});
   const l=calSel?(by[calSel]||[]):null;
-  $('calDay').innerHTML=!calSel?'Toque em um dia para ver os gastos.':(!l.length?'Nenhum gasto neste dia.':l.map(r=>`<div class="row"><div><div>${esc(r.store)} <span class="mut">· ${esc(r.category)}</span></div><div class="mut">${r._tipo==='casal'?'casal · '+esc(r.by===me.uid?'eu':(r.byName||'parceira(o)')):'só meu'}</div></div><b>${esc(fmt(r.amount,r.currency))}</b></div>`).join(''));
 }
 $('calPrev').onclick=()=>{calRef=new Date(calRef.getFullYear(),calRef.getMonth()-1,1);calSel=null;renderCal();};
 $('calNext').onclick=()=>{calRef=new Date(calRef.getFullYear(),calRef.getMonth()+1,1);calSel=null;renderCal();};
@@ -569,6 +594,39 @@ function renderHist(){
   $('histOut').querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{if(!arm(b))return;const r=find(b.dataset.del,b.dataset.t);if(r) await delRow(r).catch(e=>b.textContent='erro');});
   $('histOut').querySelectorAll('[data-move]').forEach(b=>b.onclick=async()=>{if(!arm(b))return;const r=find(b.dataset.move,'casal');if(!r)return;
     try{await saveRow({...r,scope:'eu'});await delRow(r);}catch(e){b.textContent='erro';}});
+}
+
+/* ---------- janela do dia ---------- */
+let dayOpen=null;
+function openDay(iso){ dayOpen=iso; renderDay(); $('dayModal').classList.remove('hide'); }
+function closeDay(){ dayOpen=null; $('dayModal').classList.add('hide'); }
+$('dayClose').onclick=closeDay;
+$('dayModal').onclick=e=>{ if(e.target===$('dayModal')) closeDay(); };
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeDay(); });
+function renderDay(){
+  if(!dayOpen) return;
+  const d=new Date(dayOpen+'T12:00:00');
+  const t=d.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});
+  $('dayTitle').textContent=t.charAt(0).toUpperCase()+t.slice(1);
+  const rows=all().filter(r=>r.date===dayOpen).sort((a,b)=>String(a.createdAt).localeCompare(String(b.createdAt)));
+  const fx=fixosRows.filter(f=>+f.day===+dayOpen.slice(8,10));
+  const curs=[...new Set(rows.map(r=>r.currency))];
+  $('dayTot').innerHTML=curs.map(cur=>'<span class="chip">Total do dia <b>'+esc(fmt(rows.filter(r=>r.currency===cur).reduce((s,r)=>s+(+r.amount||0),0),cur))+'</b></span>').join('')
+    +fx.map(f=>'<span class="chip">⌂ '+esc(f.name)+' <b>'+esc(fmt(f.amount,f.currency))+'</b></span>').join('');
+  if(!rows.length){ $('dayList').innerHTML='<div class="mut" style="padding:14px 0">Nenhum lançamento neste dia.</div>'; return; }
+  $('dayList').innerHTML=rows.map(r=>{
+    const mine=r._tipo==='eu'||r.by===me.uid;
+    const who=r._tipo==='casal'?('casal · lançado por '+(r.by===me.uid?'você':(r.byName||'parceira(o)'))):'só meu';
+    const hora=r.createdAt?new Date(r.createdAt).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'';
+    const items=(r.items&&r.items.length)?'<div class="items">'+r.items.map(i=>`<div class="${i.necessity==='supérfluo'?'sup':''}"><span>${i.necessity==='supérfluo'?'◇':'◆'} ${esc(i.name)}</span><span>${esc(fmt(i.amount,r.currency))}</span></div>`).join('')+'</div>':'';
+    return `<div class="dcard"><div class="top"><b>${esc(r.store)}<span class="pill ${r._tipo==='eu'?'eu':''}">${r._tipo==='casal'?'👫 casal':'🔒 só meu'}</span></b><span class="amt">${esc(fmt(r.amount,r.currency))}</span></div>
+      <div class="meta">${esc(r.category||'')} · ${esc(splitNec(r).map(x=>x[0]).join(' / '))}${hora?' · '+esc(hora):''}<br>${esc(who)}${r.desc?' · '+esc(r.desc):''}</div>${items}
+      ${mine?`<div class="acts">${r._tipo==='casal'?`<button class="ghost" data-dmove="${esc(r.id)}">p/ só meu</button>`:''}<button class="ghost" data-ddel="${esc(r.id)}" data-t="${r._tipo}">apagar</button></div>`:''}</div>`;
+  }).join('');
+  const find=(id,t)=>all().find(x=>x.id===id&&(!t||x._tipo===t));
+  const arm=b=>{if(b.dataset.armed)return true;b.dataset.armed=1;b.textContent='confirmar?';setTimeout(()=>{delete b.dataset.armed;},4000);return false;};
+  $('dayList').querySelectorAll('[data-ddel]').forEach(b=>b.onclick=async()=>{if(!arm(b))return;const r=find(b.dataset.ddel,b.dataset.t);if(r) await delRow(r).catch(()=>b.textContent='erro');});
+  $('dayList').querySelectorAll('[data-dmove]').forEach(b=>b.onclick=async()=>{if(!arm(b))return;const r=find(b.dataset.dmove,'casal');if(!r)return;try{await saveRow({...r,scope:'eu'});await delRow(r);}catch(e){b.textContent='erro';}});
 }
 
 /* ---------- contas fixas ---------- */
