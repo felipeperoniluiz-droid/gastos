@@ -181,6 +181,7 @@ nav button.on{background:linear-gradient(180deg,#ffc65c,#f0a020 60%,#c97d0a);col
   </div>
   <div id="ocr" class="mut" style="margin-top:10px"></div>
   <pre id="ocrText" class="hide"></pre>
+  <details id="rawWrap" class="hide raw"><summary>ver texto lido</summary><pre id="rawTxt"></pre></details>
   <div style="margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
    <button id="save">Lançar Gasto</button><span id="msg" class="mut"></span>
   </div>
@@ -426,6 +427,8 @@ nav button{font-size:13px;gap:5px;padding:10px 4px}
 .sw input:focus-visible+.sl{outline:2px solid var(--gold);outline-offset:2px}
 .partner{margin-top:10px;font-size:13px}
 .partner .row{border-color:#1c2420}
+.raw{margin-top:8px;font-size:12px;color:var(--mut)}
+.raw summary{cursor:pointer;color:#7fe39a}
 .pill.parc{border-color:rgba(120,180,255,.45);color:#9cc6ff}
 
 /* ===== TEMA CLARO ===== */
@@ -621,9 +624,24 @@ function parseReceipt(t, now){
     /^\s*total\b|\btotal\s*[:€$£r]|\btotal\s*eur|\btotal\s*\d/i,
     /total/i
   ];
-  for (const re of tiers){
-    const l=[...lines].reverse().find(x=>re.test(x)&&amountIn(x)!=null);
-    if(l){ out.total=amountIn(l); break; }
+  // leitura tolerante: "€32 00", "€32,00", "€ 32.00", "EUR 32", "32'00", "32.0O"
+  const loose = l => {
+    const s=l.replace(/[Oo](?=\d)|(?<=\d)[Oo]/g,'0').replace(/(?<=\d)[lI|]/g,'1').replace(/(?<=\d)S(?=\d)/g,'5');
+    let m=s.match(/(\d{1,4})\s*[.,'·:]\s*(\d{2})(?!\d)/g); if(m){ const x=m[m.length-1].match(/(\d{1,4})\s*[.,'·:]\s*(\d{2})/); return +(x[1]+'.'+x[2]); }
+    m=s.match(/(?:€|eur|r\$|£|\$)\s*(\d{1,4})\s+(\d{2})(?!\d)/i); if(m) return +(m[1]+'.'+m[2]);
+    m=s.match(/(?:€|eur|r\$|£|\$)\s*(\d{3,6})(?![\d.,])/i); if(m&&m[1].length>=3) return +(m[1].slice(0,-2)+'.'+m[1].slice(-2));
+    m=s.match(/(?:€|eur|r\$|£|\$)\s*(\d{1,4})(?![\d.,])/i); if(m) return +m[1];
+    return null;
+  };
+  for (const get of [amountIn, loose]){
+    for (const re of tiers){
+      const l=[...lines].reverse().find(x=>re.test(x)&&get(x)!=null&&get(x)>0);
+      if(l){ out.total=get(l); break; }
+    }
+    if(out.total) break;
+  }
+  if(!out.total){ // último recurso: maior valor com centavos da nota
+    const all=lines.map(amountIn).filter(v=>v>0); if(all.length) { out.total=Math.max(...all); out.totalGuess=true; }
   }
   // ---- moeda ----
   if(/r\$|\bbrl\b/i.test(t)) out.currency='BRL';
@@ -691,12 +709,13 @@ async function readSimple(file){
     pendingItems=d.items||[];
     if(pendingItems.length){ $('ocrText').textContent=pendingItems.map(i=>`${i.necessity==='supérfluo'?'◇':'◆'} ${i.name} — ${i.amount.toFixed(2)}`).join('\n'); $('ocrText').classList.remove('hide'); }
     const got=[d.total>0?'valor':null,d.date?'data':null,d.store?'local':null].filter(Boolean);
-    $('ocr').textContent=(got.length?'Li: '+got.join(', ')+'.':'Não consegui ler esta nota. Preencha à mão.')+(d.total>0?' Confira antes de lançar.':' Digite o valor.');
+    $('ocr').textContent=(got.length?'Li: '+got.join(', ')+'.':'Não consegui ler esta nota. Preencha à mão.')+(d.total>0?(d.totalGuess?' O valor foi estimado: confira!':' Confira antes de lançar.'):' Digite o valor.');
+    $('rawTxt').textContent=res.data.text||'(nada lido)'; $('rawWrap').classList.remove('hide');
   }catch(_){ $('ocr').textContent='Não consegui ler a foto. Preencha à mão.'; }
 }
 $('photo').onchange=async e=>{
   const f=e.target.files[0]; if(!f) return;
-  showForm(); pendingItems=[];
+  showForm(); pendingItems=[]; $('rawWrap').classList.add('hide'); $('rawWrap').open=false;
   if(!(await readAI(f))) await readSimple(f);
 };
 
