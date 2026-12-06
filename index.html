@@ -412,6 +412,13 @@ nav button{font-size:13px;gap:5px;padding:10px 4px}
 .day-box{text-align:left;max-height:85vh;display:flex;flex-direction:column}
 .day-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
 .day-head h2{margin:0;font-size:18px;color:#ffe08a;flex:1;text-align:right}
+.hrow{display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:12px 0;border-bottom:1px solid #1c2420;align-items:start}
+.hrow:last-child{border-bottom:0}
+.hname{font-weight:700;font-size:15px}
+.hamt{font-size:16px;color:var(--gold);white-space:nowrap}
+.hacts{grid-column:1/-1;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:6px}
+.hacts button,.dcard .acts button{white-space:nowrap;padding:7px 12px!important;font-size:13px!important}
+body.light .hrow{border-bottom-color:#e2e8e1}
 .back{padding:7px 12px!important;font-size:14px;white-space:nowrap}
 .day-head button{padding:6px 12px}
 .day-tot{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
@@ -820,11 +827,12 @@ function renderHist(){
   if(!rows.length){$('histOut').innerHTML='<div class="card mut">Nada por aqui.</div>';return;}
   $('histOut').innerHTML='<div class="card">'+rows.slice(0,300).map(r=>{
     const mine=r._tipo==='eu'||r.by===me.uid;
-    return `<div class="row"><div><div>${esc(r.store)} <span class="mut">· ${esc(r.category)} · ${esc(splitNec(r).map(x=>x[0]).join(' / '))}</span></div>
-     <div class="mut">${esc(r.date)} · ${r._tipo==='casal'?'casal · '+esc(r.by===me.uid?'eu':(r.byName||'parceira(o)')):(r._tipo==='parc'?'individual de '+esc(partnerName()):'só meu')}</div></div>
-     <div style="text-align:right"><b>${esc(fmt(r.amount,r.currency))}</b>${mine?`<div style="margin-top:6px;display:flex;gap:6px;justify-content:flex-end">
-      ${r._tipo==='casal'?`<button class="ghost" data-move="${esc(r.id)}" style="padding:3px 8px;font-size:11px">p/ só meu</button>`:''}
-      <button class="ghost" data-del="${esc(r.id)}" data-t="${r._tipo}" style="padding:3px 8px;font-size:11px">apagar</button></div>`:''}</div></div>`;
+    const tipo=r._tipo==='casal'?'casal · '+esc(r.by===me.uid?'eu':(r.byName||'parceira(o)')):(r._tipo==='parc'?'individual de '+esc(partnerName()):'só meu');
+    return `<div class="hrow"><div class="hinfo"><div class="hname">${esc(r.store)}</div>
+       <div class="mut">${esc(r.category)} · ${esc(splitNec(r).map(x=>x[0]).join(' / '))}</div>
+       <div class="mut">${esc(r.date)} · ${tipo}</div></div>
+     <b class="hamt">${esc(fmt(r.amount,r.currency))}</b>
+     ${mine?`<div class="hacts">${r._tipo==='casal'?`<button class="ghost" data-move="${esc(r.id)}">🔒 Passar p/ só meu</button>`:''}<button class="ghost" data-del="${esc(r.id)}" data-t="${r._tipo}">🗑 Apagar</button></div>`:''}</div>`;
   }).join('')+'</div>';
   const find=(id,t)=>all().find(x=>x.id===id&&(!t||x._tipo===t));
   const arm=b=>{if(b.dataset.armed)return true;b.dataset.armed=1;b.textContent='confirmar?';setTimeout(()=>{delete b.dataset.armed;},4000);return false;};
@@ -858,7 +866,7 @@ function renderDay(){
     const items=(r.items&&r.items.length)?'<div class="items">'+r.items.map(i=>`<div class="${i.necessity==='supérfluo'?'sup':''}"><span>${i.necessity==='supérfluo'?'◇':'◆'} ${esc(i.name)}</span><span>${esc(fmt(i.amount,r.currency))}</span></div>`).join('')+'</div>':'';
     return `<div class="dcard"><div class="top"><b>${esc(r.store)}<span class="pill ${r._tipo==='eu'?'eu':(r._tipo==='parc'?'parc':'')}">${r._tipo==='casal'?'👫 casal':(r._tipo==='parc'?'👁 de '+esc(partnerName()):'🔒 só meu')}</span></b><span class="amt">${esc(fmt(r.amount,r.currency))}</span></div>
       <div class="meta">${esc(r.category||'')} · ${esc(splitNec(r).map(x=>x[0]).join(' / '))}${hora?' · '+esc(hora):''}<br>${esc(who)}${r.desc?' · '+esc(r.desc):''}</div>${items}
-      ${mine?`<div class="acts">${r._tipo==='casal'?`<button class="ghost" data-dmove="${esc(r.id)}">p/ só meu</button>`:''}<button class="ghost" data-ddel="${esc(r.id)}" data-t="${r._tipo}">apagar</button></div>`:''}</div>`;
+      ${mine?`<div class="acts">${r._tipo==='casal'?`<button class="ghost" data-dmove="${esc(r.id)}">🔒 Passar p/ só meu</button>`:''}<button class="ghost" data-ddel="${esc(r.id)}" data-t="${r._tipo}">🗑 Apagar</button></div>`:''}</div>`;
   }).join('');
   const find=(id,t)=>all().find(x=>x.id===id&&(!t||x._tipo===t));
   const arm=b=>{if(b.dataset.armed)return true;b.dataset.armed=1;b.textContent='confirmar?';setTimeout(()=>{delete b.dataset.armed;},4000);return false;};
