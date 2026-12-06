@@ -139,12 +139,12 @@ nav button.on{background:linear-gradient(180deg,#ffc65c,#f0a020 60%,#c97d0a);col
 .cal-cell.blank{visibility:hidden}
 </style>
 <section id="inicio">
- <div class="card gauge">
+ <div class="card gauge" id="gauge">
   <div class="gauge-row">
    <div class="side" id="sideL"></div>
    <div class="ring">
-    <svg viewBox="0 0 200 200"><defs><linearGradient id="gGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset=".5" stop-color="#e3a42b"/><stop offset="1" stop-color="#b07a12"/></linearGradient><linearGradient id="gGreen" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b8ff9c"/><stop offset=".55" stop-color="#4fdc6f"/><stop offset="1" stop-color="#1f9e48"/></linearGradient><radialGradient id="gDisc" cx="50%" cy="45%" r="60%"><stop offset="0" stop-color="#1d252b"/><stop offset="1" stop-color="#0c1013"/></radialGradient></defs><circle cx="100" cy="100" r="98" fill="url(#gDisc)"/><circle class="gring" cx="100" cy="100" r="96"/><circle class="trk" cx="100" cy="100" r="80"/><circle class="arc" id="arc" cx="100" cy="100" r="80"/></svg><i class="spk s1">✦</i><i class="spk s2">✦</i><i class="spk s3">✦</i>
-    <div class="ctr"><span id="gVal">—</span><small>gasto já realizado</small></div>
+    <svg viewBox="0 0 200 200"><defs><linearGradient id="gGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset=".5" stop-color="#e3a42b"/><stop offset="1" stop-color="#b07a12"/></linearGradient><linearGradient id="gGreen" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b8ff9c"/><stop offset=".55" stop-color="#4fdc6f"/><stop offset="1" stop-color="#1f9e48"/></linearGradient><radialGradient id="gDisc" cx="50%" cy="45%" r="60%"><stop offset="0" stop-color="#1d252b"/><stop offset="1" stop-color="#0c1013"/></radialGradient></defs><circle cx="100" cy="100" r="98" fill="url(#gDisc)"/><circle class="gring" cx="100" cy="100" r="96"/><circle class="trk" cx="100" cy="100" r="80"/><circle class="arc" id="arc" cx="100" cy="100" r="80"/><line class="tick" x1="170.0" y1="100.0" x2="190.0" y2="100.0"/><line class="tick" x1="100.0" y1="170.0" x2="100.0" y2="190.0"/><line class="tick" x1="30.0" y1="100.0" x2="10.0" y2="100.0"/><line class="tick" x1="100.0" y1="30.0" x2="100.0" y2="10.0"/><g id="mk" class="mk"><circle r="11" class="mk-glow"/><circle r="7" class="mk-dot"/></g></svg><i class="spk s1">✦</i><i class="spk s2">✦</i><i class="spk s3">✦</i>
+    <div class="ctr"><span id="gVal">—</span><small>gasto já realizado</small><em id="gPct" class="gpct"></em></div>
    </div>
    <div class="side" id="sideR"></div>
   </div>
@@ -355,6 +355,19 @@ nav button.on{background:linear-gradient(180deg,#ffe08a,#e8ad35 60%,#b07a12);col
 #camBtn{font-size:18px;padding:20px;letter-spacing:.01em}
 /* calendário */
 .cal-head b{color:var(--gold)}
+.tick{stroke:#3a4a40;stroke-width:2;stroke-linecap:round}
+.mk{transition:transform .8s cubic-bezier(.3,1.4,.5,1)}
+.mk-dot{fill:#fff;stroke:var(--lvl,#4fdc6f);stroke-width:3.5}
+.mk-glow{fill:var(--lvl,#4fdc6f);opacity:.35;animation:pulse 1.8s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:.15;r:9}50%{opacity:.5;r:14}}
+.mk.off{display:none}
+.arc{stroke:var(--lvl,#4fdc6f)!important;transition:stroke-dashoffset .8s cubic-bezier(.3,1.4,.5,1),stroke .4s}
+.arc{filter:drop-shadow(0 0 8px var(--lvl,#4fdc6f))!important}
+.tl{position:absolute;font-size:9px;color:#6f7d74;font-style:normal;letter-spacing:.04em}
+.t25{right:-4px;top:50%;transform:translateY(-50%)}.t50{bottom:-14px;left:50%;transform:translateX(-50%)}.t75{left:-6px;top:50%;transform:translateY(-50%)}
+.gpct{display:block;margin-top:6px;font-style:normal;font-size:12px;font-weight:700;padding:2px 10px;border-radius:999px;color:#0b0e11;background:var(--lvl,#4fdc6f)}
+.gpct:empty{display:none}
+body.light .tick{stroke:#c9d3ca}
 .cal-cell{background:#0a0d10;border-color:#1d2622}
 .cal-cell.has{border-color:rgba(79,220,111,.55);background:linear-gradient(160deg,rgba(79,220,111,.14),#0a0d10 70%);box-shadow:0 0 10px -3px rgba(79,220,111,.5),inset 0 2px 4px rgba(0,0,0,.6)}
 .cal-cell.has .s{color:#a9e6b8}
@@ -740,8 +753,14 @@ function renderGauge(){
   $('gVal').textContent=fmt(spent,cur);
   $('sideL').innerHTML='Casal<b>'+esc(fmt(tc,cur))+'</b>';
   $('sideR').innerHTML='Só meu<b>'+esc(fmt(tp,cur))+'</b>';
-  $('arc').style.strokeDashoffset=(GC*(1-(budget>0?Math.min(spent/budget,1):0))).toFixed(1);
+  const frac=budget>0?spent/budget:0, f=Math.min(frac,1);
+  $('arc').style.strokeDashoffset=(GC*(1-f)).toFixed(1);
   $('arc').classList.toggle('over',budget>0&&spent>budget);
+  const lvl=frac>1?'#ff5c4d':frac>=.85?'#ff9a3c':frac>=.6?'#f5c044':'#4fdc6f';
+  $('gauge').style.setProperty('--lvl',lvl);
+  const ang=2*Math.PI*f; $('mk').setAttribute('transform',`translate(${(100+80*Math.cos(ang)).toFixed(1)} ${(100+80*Math.sin(ang)).toFixed(1)})`);
+  $('mk').classList.toggle('off',!(budget>0));
+  $('gPct').textContent=budget>0?Math.round(frac*100)+'% da meta':'';
   const byP={[me.uid]:0}, nm={};casalRows.filter(ok).forEach(r=>{byP[r.by]=(byP[r.by]||0)+(Number(r.amount)||0);nm[r.by]=r.byName;});
   $('gSplit').innerHTML='<span class="lbl">Casal · quem lançou</span>'+Object.entries(byP).sort(a=>a[0]===me.uid?-1:1).map(([k,v])=>'<span class="chip">'+esc(k===me.uid?'Você':(nm[k]||'Parceira(o)'))+' <b>'+esc(fmt(v,cur))+'</b></span>').join('');
   $('gFoot').innerHTML=budget>0?(spent<=budget?'Faltam <b>'+esc(fmt(budget-spent,cur))+'</b>':'Passou <b>'+esc(fmt(spent-budget,cur))+'</b>'):'Defina o orçamento do mês abaixo';
