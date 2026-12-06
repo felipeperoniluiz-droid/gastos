@@ -213,8 +213,24 @@ nav button.on{background:linear-gradient(180deg,#ffc65c,#f0a020 60%,#c97d0a);col
  </div>
 </div>
 
+<div id="shareModal" class="modal hide" role="dialog" aria-modal="true" aria-labelledby="shareTitle">
+ <div class="modal-box" style="text-align:left">
+  <div class="day-head"><h2 id="shareTitle">Resumo para compartilhar</h2><button type="button" class="ghost" id="shareClose" aria-label="Fechar">✕</button></div>
+  <div id="sharePrev"></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px">
+   <a id="shareWa" class="wa" target="_blank" rel="noopener">WhatsApp</a>
+   <button type="button" class="ghost" id="shareCopy">Copiar texto</button>
+  </div>
+ </div>
+</div>
+
 <section id="mes" class="hide">
  <div class="card"><label>Mês</label><input type="month" id="month"></div>
+ <div class="card share-card">
+  <button id="shareBtn" style="width:100%;padding:14px;font-size:16px">📤 Compartilhar resumo do mês</button>
+  <label class="keep" style="margin:12px 0 0"><input type="checkbox" id="shareMine"> Incluir meus gastos "Só meu"</label>
+  <div id="shareMsg" class="mut" style="margin-top:6px"></div>
+ </div>
  <div id="monthOut"></div>
 </section>
 
@@ -345,6 +361,10 @@ nav button{font-size:13px;gap:5px;padding:10px 4px}
 .dcard .acts button{padding:5px 10px;font-size:12px}
 .pill{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid #2b3a31;color:#a9d9b4;margin-left:6px}
 .pill.eu{border-color:rgba(232,173,53,.45);color:#f5c060}
+.share-card .keep{display:flex;align-items:center;gap:8px;font-size:13px;color:#b9c4bd;cursor:pointer}
+.share-card .keep input{width:18px;height:18px;accent-color:#4fdc6f;box-shadow:none;margin:0}
+.wa{display:flex;align-items:center;justify-content:center;border-radius:12px;padding:10px;font-weight:700;text-decoration:none;color:#06210f;background:linear-gradient(180deg,#8df0a5,#3ccb63 60%,#1f9e48);box-shadow:0 5px 0 #0d5a27}
+#sharePrev{white-space:pre-wrap;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;background:#0a0d10;border:1px solid #1f2924;border-radius:12px;padding:12px;max-height:50vh;overflow:auto;color:#dfe9e2;text-align:left}
 </style>
 <script src="config.js"></script>
 <script type="module">
@@ -628,6 +648,49 @@ function renderDay(){
   $('dayList').querySelectorAll('[data-ddel]').forEach(b=>b.onclick=async()=>{if(!arm(b))return;const r=find(b.dataset.ddel,b.dataset.t);if(r) await delRow(r).catch(()=>b.textContent='erro');});
   $('dayList').querySelectorAll('[data-dmove]').forEach(b=>b.onclick=async()=>{if(!arm(b))return;const r=find(b.dataset.dmove,'casal');if(!r)return;try{await saveRow({...r,scope:'eu'});await delRow(r);}catch(e){b.textContent='erro';}});
 }
+
+/* ---------- compartilhar resumo ---------- */
+function buildSummary(){
+  const m=$('month').value, inc=$('shareMine').checked;
+  const [yy,mm]=m.split('-'); const nome=new Date(+yy,+mm-1,1).toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+  const rows=[...casalRows,...(inc?meusRows:[])].filter(r=>String(r.date||'').startsWith(m));
+  const curs=[...new Set([...rows.map(r=>r.currency),...fixosRows.map(f=>f.currency)])];
+  const L=[]; L.push('💰 *Gastos de '+nome+'*'); L.push('');
+  if(!curs.length){ L.push('Nenhum gasto lançado neste mês.'); }
+  curs.forEach(cur=>{
+    const F=v=>fmt(v,cur), rs=rows.filter(r=>r.currency===cur);
+    const sum=a=>a.reduce((s,r)=>s+(+r.amount||0),0);
+    const tc=sum(rs.filter(r=>r._tipo==='casal')), tp=sum(rs.filter(r=>r._tipo==='eu'));
+    const fx=fixosRows.filter(f=>f.currency===cur), tf=fx.reduce((s,f)=>s+(+f.amount||0),0);
+    if(curs.length>1) L.push('— '+cur+' —');
+    L.push('👫 Casal: '+F(tc));
+    if(inc) L.push('🔒 Meus individuais: '+F(tp));
+    if(fx.length) L.push('⌂ Contas fixas: '+F(tf));
+    L.push('*Total: '+F(tc+(inc?tp:0)+tf)+'*');
+    const orcV=Number(orc[cur])||0;
+    if(orcV>0&&m===today().slice(0,7)){ const sp=tc+(inc?tp:0); L.push(sp<=orcV?'✅ Faltam '+F(orcV-sp)+' do orçamento de '+F(orcV):'⚠️ Passou '+F(sp-orcV)+' do orçamento de '+F(orcV)); }
+    const by={}; rs.filter(r=>r._tipo==='casal').forEach(r=>{const k=r.by===me.uid?(me.displayName||'Eu'):(r.byName||'Parceira(o)');by[k]=(by[k]||0)+(+r.amount||0);});
+    if(Object.keys(by).length){ L.push(''); L.push('*Quem lançou no casal*'); Object.entries(by).forEach(([k,v])=>L.push('• '+k+': '+F(v))); }
+    const nec={}; rs.forEach(r=>splitNec(r).forEach(([k,v])=>nec[k]=(nec[k]||0)+v));
+    if(Object.keys(nec).length){ L.push(''); L.push('*Por necessidade*'); Object.entries(nec).sort((a,b)=>b[1]-a[1]).forEach(([k,v])=>L.push('• '+k+': '+F(v))); }
+    const loj={}; rs.forEach(r=>loj[r.store||'(sem loja)']=(loj[r.store||'(sem loja)']||0)+(+r.amount||0));
+    const top=Object.entries(loj).sort((a,b)=>b[1]-a[1]).slice(0,5);
+    if(top.length){ L.push(''); L.push('*Onde mais gastamos*'); top.forEach(([k,v])=>L.push('• '+k+': '+F(v))); }
+    if(fx.length){ L.push(''); L.push('*Contas fixas*'); fx.forEach(f=>L.push('• '+f.name+': '+F(f.amount)+((f.paidMonths||[]).includes(m)?' ✓ pago':' (vence dia '+f.day+')'))); }
+    L.push('');
+  });
+  L.push('_Enviado pelo app Gastos do Mês_');
+  return L.join('\n');
+}
+$('shareBtn').onclick=async()=>{
+  const txt=buildSummary(); $('shareMsg').textContent='';
+  if(navigator.share){ try{ await navigator.share({title:'Gastos do mês',text:txt}); return; }catch(e){ if(e&&e.name==='AbortError') return; } }
+  $('sharePrev').textContent=txt; $('shareWa').href='https://wa.me/?text='+encodeURIComponent(txt);
+  $('shareModal').classList.remove('hide');
+};
+$('shareClose').onclick=()=>$('shareModal').classList.add('hide');
+$('shareModal').onclick=e=>{ if(e.target===$('shareModal')) $('shareModal').classList.add('hide'); };
+$('shareCopy').onclick=async()=>{ try{ await navigator.clipboard.writeText($('sharePrev').textContent); $('shareCopy').textContent='Copiado ✓'; setTimeout(()=>$('shareCopy').textContent='Copiar texto',2000);}catch(_){ $('shareCopy').textContent='Selecione e copie'; } };
 
 /* ---------- contas fixas ---------- */
 function renderFixos(){
