@@ -56,15 +56,30 @@ pre{white-space:pre-wrap;font-size:12px;color:var(--mut);max-height:160px;overfl
 #login img{width:170px;height:170px;margin-bottom:10px;filter:drop-shadow(0 10px 18px rgba(0,0,0,.9)) drop-shadow(0 0 18px rgba(120,220,120,.25))}
 #login .card{text-align:left}
 #login input{margin-bottom:10px}
+.pw{position:relative}
+.pw input{padding-right:46px}
+.eye{position:absolute;right:6px;top:5px;width:36px;height:34px;padding:0;display:flex;align-items:center;justify-content:center;background:transparent!important;box-shadow:none!important;color:#8f9a93;border:0;border-radius:8px}
+.eye:hover,.eye.on{color:#4fdc6f}
+.eye:active{transform:none}
+.keep{display:flex!important;align-items:center;gap:8px;font-size:13px!important;color:#b9c4bd!important;margin:2px 0 12px;cursor:pointer}
+.keep input{width:18px;height:18px;margin:0!important;accent-color:#4fdc6f;box-shadow:none}
+input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus{-webkit-text-fill-color:#eef3ec;-webkit-box-shadow:0 0 0 1000px #0a0d10 inset,inset 0 3px 6px rgba(0,0,0,.6);caret-color:#eef3ec;transition:background-color 9999s}
 </style>
 <section id="login" class="hide">
  <img src="icons/logo-round.png" alt="">
  <h1 style="font-size:24px;margin-bottom:18px">Gastos do Mês</h1>
  <div class="card">
-  <label>E-mail</label><input id="lEmail" type="email" autocomplete="email">
-  <label>Senha</label><input id="lPass" type="password" autocomplete="current-password">
+  <form id="lForm" autocomplete="on">
+  <label for="lEmail">E-mail</label><input id="lEmail" name="email" type="email" autocomplete="username" inputmode="email" required>
+  <label for="lPass">Senha</label>
+  <div class="pw"><input id="lPass" name="password" type="password" autocomplete="current-password" required minlength="6">
+   <button type="button" id="lEye" class="eye" aria-label="Mostrar senha" title="Mostrar senha">
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path id="eyeOpen" d="M12 5C6.5 5 2.7 9.2 1.5 12c1.2 2.8 5 7 10.5 7s9.3-4.2 10.5-7C21.3 9.2 17.5 5 12 5zm0 11.5A4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 0 1 0 9zm0-7a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z" fill="currentColor"/><path id="eyeSlash" d="M3 3l18 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="display:none"/></svg>
+   </button></div>
+  <label class="keep"><input type="checkbox" id="lKeep" checked> Manter conectado neste aparelho</label>
   <div id="nameWrap" class="hide"><label>Seu nome (aparece para o casal)</label><input id="lName"></div>
-  <button id="lGo" style="width:100%;margin-top:6px">Entrar</button>
+  <button id="lGo" type="submit" style="width:100%;margin-top:6px">Entrar</button>
+  </form>
   <button id="lToggle" class="ghost" style="width:100%;margin-top:14px">Criar conta</button>
   <div id="lMsg" class="mut" style="margin-top:10px"></div>
  </div>
@@ -274,7 +289,7 @@ nav button{font-size:13px;gap:5px;padding:10px 4px}
 <script src="config.js"></script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile, signOut }
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile, signOut, setPersistence, browserLocalPersistence, browserSessionPersistence }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { initializeFirestore, persistentLocalCache, collection, doc, setDoc, deleteDoc, onSnapshot, getDoc }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -299,9 +314,13 @@ let me=null, casalRows=[], meusRows=[], fixosRows=[], orc={}, pendingItems=[], u
 
 /* ---------- login ---------- */
 let creating=false;
-$('lToggle').onclick=()=>{creating=!creating;$('nameWrap').classList.toggle('hide',!creating);$('lGo').textContent=creating?'Criar conta':'Entrar';$('lToggle').textContent=creating?'Já tenho conta':'Criar conta';};
-$('lGo').onclick=async()=>{
+$('lToggle').onclick=()=>{creating=!creating;$('lPass').autocomplete=creating?'new-password':'current-password';$('nameWrap').classList.toggle('hide',!creating);$('lGo').textContent=creating?'Criar conta':'Entrar';$('lToggle').textContent=creating?'Já tenho conta':'Criar conta';};
+$('lEye').onclick=()=>{const show=$('lPass').type==='password';$('lPass').type=show?'text':'password';$('lEye').classList.toggle('on',show);$('eyeSlash').style.display=show?'':'none';$('lEye').setAttribute('aria-label',show?'Ocultar senha':'Mostrar senha');$('lEye').title=show?'Ocultar senha':'Mostrar senha';$('lPass').focus();};
+$('lForm').onsubmit=async(ev)=>{
+  ev.preventDefault();
   const e=$('lEmail').value.trim(), p=$('lPass').value;
+  try{ await setPersistence(auth,$('lKeep').checked?browserLocalPersistence:browserSessionPersistence); }catch(_){}
+  $('lPass').type='password';
   $('lMsg').textContent='Aguarde…';
   try{
     if(creating){
