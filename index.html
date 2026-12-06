@@ -183,6 +183,7 @@ nav button.on{background:linear-gradient(180deg,#ffc65c,#f0a020 60%,#c97d0a);col
   <pre id="ocrText" class="hide"></pre>
   <details id="rawWrap" class="hide raw"><summary>ver texto lido</summary><pre id="rawTxt"></pre></details>
   <div style="margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+   <button type="button" class="ghost back" id="formBack">← Voltar</button>
    <button id="save">Lançar Gasto</button><span id="msg" class="mut"></span>
   </div>
  </div>
@@ -202,13 +203,13 @@ nav button.on{background:linear-gradient(180deg,#ffc65c,#f0a020 60%,#c97d0a);col
   <p class="mut">Escolha antes de tirar a foto.</p>
   <button type="button" class="mbtn" data-cam="casal"><span>👫</span><b>Modo casal</b><small>Entra no gasto dos dois. Os dois veem.</small></button>
   <button type="button" class="mbtn" data-cam="eu"><span>🔒</span><b>Modo individual</b><small>Só você vê este gasto.</small></button>
-  <button type="button" class="ghost" id="camCancel" style="width:100%;margin-top:6px">Cancelar</button>
+  <button type="button" class="ghost" id="camCancel" style="width:100%;margin-top:6px">← Voltar</button>
  </div>
 </div>
 
 <div id="dayModal" class="modal hide" role="dialog" aria-modal="true" aria-labelledby="dayTitle">
  <div class="modal-box day-box">
-  <div class="day-head"><h2 id="dayTitle"></h2><button type="button" class="ghost" id="dayClose" aria-label="Fechar">✕</button></div>
+  <div class="day-head"><button type="button" class="ghost back" id="dayClose" aria-label="Voltar">← Voltar</button><h2 id="dayTitle"></h2></div>
   <div id="dayTot" class="day-tot"></div>
   <div id="dayList" class="day-list"></div>
  </div>
@@ -216,7 +217,7 @@ nav button.on{background:linear-gradient(180deg,#ffc65c,#f0a020 60%,#c97d0a);col
 
 <div id="shareModal" class="modal hide" role="dialog" aria-modal="true" aria-labelledby="shareTitle">
  <div class="modal-box" style="text-align:left">
-  <div class="day-head"><h2 id="shareTitle">Resumo para compartilhar</h2><button type="button" class="ghost" id="shareClose" aria-label="Fechar">✕</button></div>
+  <div class="day-head"><button type="button" class="ghost back" id="shareClose" aria-label="Voltar">← Voltar</button><h2 id="shareTitle">Resumo para compartilhar</h2></div>
   <div id="sharePrev"></div>
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px">
    <a id="shareWa" class="wa" target="_blank" rel="noopener">WhatsApp</a>
@@ -227,7 +228,7 @@ nav button.on{background:linear-gradient(180deg,#ffc65c,#f0a020 60%,#c97d0a);col
 
 <div id="setModal" class="modal hide" role="dialog" aria-modal="true" aria-labelledby="setTitle">
  <div class="modal-box set-box">
-  <div class="day-head"><h2 id="setTitle">⚙ Configurações</h2><button type="button" class="ghost" id="setClose" aria-label="Fechar">✕</button></div>
+  <div class="day-head"><button type="button" class="ghost back" id="setClose" aria-label="Voltar">← Voltar</button><h2 id="setTitle">⚙ Configurações</h2></div>
   <div class="set-scroll">
 
   <div class="set-sec">
@@ -410,7 +411,8 @@ nav button{font-size:13px;gap:5px;padding:10px 4px}
 @media (prefers-reduced-motion:reduce){.modal-box{animation:none}}
 .day-box{text-align:left;max-height:85vh;display:flex;flex-direction:column}
 .day-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
-.day-head h2{margin:0;font-size:18px;color:#ffe08a}
+.day-head h2{margin:0;font-size:18px;color:#ffe08a;flex:1;text-align:right}
+.back{padding:7px 12px!important;font-size:14px;white-space:nowrap}
 .day-head button{padding:6px 12px}
 .day-tot{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 .day-list{overflow-y:auto;-webkit-overflow-scrolling:touch;margin:0 -4px;padding:0 4px}
@@ -990,6 +992,21 @@ $('fxSave').onclick=async()=>{
   setDoc(doc(db,'fixos',f.id),f).catch(e=>{$('fxMsg').textContent='Erro: '+(e.code||e.message);});
   $('fxMsg').textContent='Adicionada ✓';['fxAmount','fxDay','fxName'].forEach(i=>$(i).value='');
 };
+
+/* ---------- voltar (botões + gesto de voltar do celular) ---------- */
+$('formBack').onclick=()=>{ $('formWrap').classList.add('hide'); window.scrollTo({top:0,behavior:'smooth'}); };
+const LAYERS=['formWrap','camModal','dayModal','shareModal','setModal'];
+const layerObs=new MutationObserver(ms=>ms.forEach(m=>{
+  const el=m.target, open=!el.classList.contains('hide');
+  if(open&&el.dataset.hist!=='1'){ el.dataset.hist='1'; history.pushState({ui:el.id},''); }
+  else if(!open&&el.dataset.hist==='1'){ el.dataset.hist=''; if(history.state&&history.state.ui===el.id) history.back(); }
+}));
+LAYERS.forEach(id=>layerObs.observe($(id),{attributes:true,attributeFilter:['class']}));
+window.addEventListener('popstate',()=>{
+  const open=LAYERS.filter(id=>$(id).dataset.hist==='1'&&!$(id).classList.contains('hide'));
+  const top=open.filter(id=>id!=='formWrap').pop()||open.pop();
+  if(top){ $(top).dataset.hist=''; $(top).classList.add('hide'); }
+});
 
 /* ---------- PWA ---------- */
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
