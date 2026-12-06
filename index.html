@@ -328,7 +328,20 @@ $('lForm').onsubmit=async(ev)=>{
       await updateProfile(c.user,{displayName:$('lName').value.trim()||e.split('@')[0]});
     } else await signInWithEmailAndPassword(auth,e,p);
     $('lMsg').textContent='';
-  }catch(err){ $('lMsg').textContent='Não foi possível: '+(err.code||err.message); }
+  }catch(err){
+    const c=err.code||'';
+    const msg={
+      'auth/invalid-credential':'E-mail ou senha incorretos. Se é seu primeiro acesso, toque em "Criar conta".',
+      'auth/user-not-found':'Essa conta ainda não existe. Toque em "Criar conta".',
+      'auth/wrong-password':'Senha incorreta.',
+      'auth/email-already-in-use':'Esse e-mail já tem conta. Toque em "Já tenho conta" e entre.',
+      'auth/weak-password':'A senha precisa ter pelo menos 6 caracteres.',
+      'auth/invalid-email':'E-mail inválido.',
+      'auth/too-many-requests':'Muitas tentativas. Espere alguns minutos e tente de novo.',
+      'auth/network-request-failed':'Sem internet. Verifique a conexão.'
+    }[c];
+    $('lMsg').textContent=msg||('Não foi possível: '+(c||err.message));
+  }
 };
 $('logout').onclick=()=>signOut(auth);
 
