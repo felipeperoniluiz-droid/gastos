@@ -163,7 +163,30 @@ nav button.on{background:linear-gradient(180deg,#ffc65c,#f0a020 60%,#c97d0a);col
   <button class="ghost" id="manBtn" style="width:100%;margin-top:12px">Lançar manualmente</button>
  </div>
 
- <div class="card hide" id="formWrap">
+
+ <div class="card">
+  <div class="cal-head"><button class="ghost" id="calPrev">‹</button><b id="calTitle"></b><button class="ghost" id="calNext">›</button></div>
+  <div class="cal-grid" id="calGrid"></div>
+  <div class="mut" style="margin-top:12px">Toque em um dia para ver os lançamentos.</div>
+ </div>
+</section>
+
+<!-- ---------- MÊS ---------- -->
+<div id="camModal" class="modal hide" role="dialog" aria-modal="true" aria-labelledby="camTitle">
+ <div class="modal-box">
+  <img src="icons/logo-round.png" alt="" class="modal-logo">
+  <h2 id="camTitle">Como quer lançar esta nota?</h2>
+  <p class="mut">Escolha antes de tirar a foto.</p>
+  <button type="button" class="mbtn" data-cam="casal"><span>👫</span><b>Modo casal</b><small>Entra no gasto dos dois. Os dois veem.</small></button>
+  <button type="button" class="mbtn" data-cam="eu"><span>🔒</span><b>Modo individual</b><small>Só você vê este gasto.</small></button>
+  <button type="button" class="ghost" id="camCancel" style="width:100%;margin-top:6px">← Voltar</button>
+ </div>
+</div>
+
+<div id="formWrap" class="modal hide" role="dialog" aria-modal="true" aria-labelledby="formTitle">
+ <div class="modal-box form-box">
+  <div class="day-head"><button type="button" class="ghost back" id="formBack2" aria-label="Voltar">← Voltar</button><h2 id="formTitle">Novo gasto</h2></div>
+  <div class="set-scroll">
   <label>De quem é este gasto?</label>
   <div class="seg" id="scopeSeg">
    <button type="button" data-s="casal" class="on">👫 Casal<small>os dois veem</small></button>
@@ -186,24 +209,7 @@ nav button.on{background:linear-gradient(180deg,#ffc65c,#f0a020 60%,#c97d0a);col
    <button type="button" class="ghost back" id="formBack">← Voltar</button>
    <button id="save">Lançar Gasto</button><span id="msg" class="mut"></span>
   </div>
- </div>
-
- <div class="card">
-  <div class="cal-head"><button class="ghost" id="calPrev">‹</button><b id="calTitle"></b><button class="ghost" id="calNext">›</button></div>
-  <div class="cal-grid" id="calGrid"></div>
-  <div class="mut" style="margin-top:12px">Toque em um dia para ver os lançamentos.</div>
- </div>
-</section>
-
-<!-- ---------- MÊS ---------- -->
-<div id="camModal" class="modal hide" role="dialog" aria-modal="true" aria-labelledby="camTitle">
- <div class="modal-box">
-  <img src="icons/logo-round.png" alt="" class="modal-logo">
-  <h2 id="camTitle">Como quer lançar esta nota?</h2>
-  <p class="mut">Escolha antes de tirar a foto.</p>
-  <button type="button" class="mbtn" data-cam="casal"><span>👫</span><b>Modo casal</b><small>Entra no gasto dos dois. Os dois veem.</small></button>
-  <button type="button" class="mbtn" data-cam="eu"><span>🔒</span><b>Modo individual</b><small>Só você vê este gasto.</small></button>
-  <button type="button" class="ghost" id="camCancel" style="width:100%;margin-top:6px">← Voltar</button>
+   </div>
  </div>
 </div>
 
@@ -412,6 +418,10 @@ nav button{font-size:13px;gap:5px;padding:10px 4px}
 .day-box{text-align:left;max-height:85vh;display:flex;flex-direction:column}
 .day-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
 .day-head h2{margin:0;font-size:18px;color:#ffe08a;flex:1;text-align:right}
+.form-box{text-align:left;max-height:92vh;display:flex;flex-direction:column}
+.form-box .grid{grid-template-columns:1fr}
+input[type=date]{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;display:block;text-align:left}
+input[type=date]::-webkit-date-and-time-value{text-align:left}
 .hrow{display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:12px 0;border-bottom:1px solid #1c2420;align-items:start}
 .hrow:last-child{border-bottom:0}
 .hname{font-weight:700;font-size:15px}
@@ -569,6 +579,7 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
   ['inicio','mes','hist','fixos'].forEach(t=>$(t).classList.toggle('hide',t!==b.dataset.tab));
   document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
   window.scrollTo({top:0,behavior:'smooth'});
+  ['formWrap','dayModal','shareModal','setModal','camModal'].forEach(id=>$(id).classList.add('hide'));
 });
 
 /* ---------- gravação ---------- */
@@ -597,14 +608,15 @@ $('save').onclick=async()=>{
 /* ---------- foto da nota ---------- */
 function setScope(s){$('scope').value=s;document.querySelectorAll('#scopeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.s===s));}
 document.querySelectorAll('#scopeSeg button').forEach(b=>b.onclick=()=>setScope(b.dataset.s));
-function showForm(){ $('formWrap').classList.remove('hide'); setTimeout(()=>$('formWrap').scrollIntoView({behavior:'smooth',block:'start'}),50); }
+function showForm(title){ $('formTitle').textContent=title||'Novo gasto'; $('formWrap').classList.remove('hide'); }
 function closeCam(){ $('camModal').classList.add('hide'); }
 $('camBtn').onclick=()=>$('camModal').classList.remove('hide');
 $('camCancel').onclick=closeCam;
 $('camModal').onclick=e=>{ if(e.target===$('camModal')) closeCam(); };
 document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeCam(); });
 document.querySelectorAll('[data-cam]').forEach(b=>b.onclick=()=>{ setScope(b.dataset.cam); closeCam(); $('photo').value=''; $('photo').click(); });
-$('manBtn').onclick=()=>{ if($('formWrap').classList.contains('hide')) showForm(); else $('formWrap').classList.add('hide'); };
+$('manBtn').onclick=()=>{ $('date').value=today(); pendingItems=[]; $('ocr').textContent=''; $('ocrText').classList.add('hide'); $('rawWrap').classList.add('hide'); showForm('Lançar manualmente'); setTimeout(()=>$('amount').focus(),150); };
+$('formWrap').onclick=e=>{ if(e.target===$('formWrap')) $('formWrap').classList.add('hide'); };
 
 function shrink(file,max=1600){return new Promise((ok,err)=>{const img=new Image();img.onload=()=>{const k=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',0.85).split(',')[1]);};img.onerror=err;img.src=URL.createObjectURL(file);});}
 function loadScript(src){return new Promise((ok,err)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=err;document.head.appendChild(s);});}
@@ -737,7 +749,7 @@ async function readSimple(file){
 }
 $('photo').onchange=async e=>{
   const f=e.target.files[0]; if(!f) return;
-  showForm(); pendingItems=[]; $('rawWrap').classList.add('hide'); $('rawWrap').open=false;
+  showForm('Confira a nota'); pendingItems=[]; $('rawWrap').classList.add('hide'); $('rawWrap').open=false;
   if(!(await readAI(f))) await readSimple(f);
 };
 
@@ -1002,7 +1014,7 @@ $('fxSave').onclick=async()=>{
 };
 
 /* ---------- voltar (botões + gesto de voltar do celular) ---------- */
-$('formBack').onclick=()=>{ $('formWrap').classList.add('hide'); window.scrollTo({top:0,behavior:'smooth'}); };
+$('formBack').onclick=$('formBack2').onclick=()=>$('formWrap').classList.add('hide');
 const LAYERS=['formWrap','camModal','dayModal','shareModal','setModal'];
 const layerObs=new MutationObserver(ms=>ms.forEach(m=>{
   const el=m.target, open=!el.classList.contains('hide');
