@@ -89,7 +89,7 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
 <div id="app" class="hide">
 <header>
  <div class="brand"><img src="icons/logo-round.png" alt=""><h1>Gastos do Mês</h1></div>
- <button class="ghost" id="logout" style="padding:6px 10px;font-size:12px">Sair</button>
+ <button class="ghost" id="gearBtn" aria-label="Configurações" title="Configurações" style="padding:7px 11px;font-size:18px;line-height:1">⚙</button>
 </header>
 
 <style>
@@ -151,7 +151,7 @@ nav button.on{background:linear-gradient(180deg,#ffc65c,#f0a020 60%,#c97d0a);col
   <div id="gFoot" class="gfoot"></div>
   <div id="gSplit" class="split"></div>
   <div class="orc">
-   <select id="orcCur"><option>EUR</option><option>BRL</option></select>
+   <select id="orcCur" class="cursel"></select>
    <input type="number" id="orcVal" step="0.01" inputmode="decimal" placeholder="orçamento do mês">
    <button class="ghost" id="orcSave">Salvar</button>
   </div>
@@ -171,7 +171,7 @@ nav button.on{background:linear-gradient(180deg,#ffc65c,#f0a020 60%,#c97d0a);col
   </div>
   <input type="hidden" id="scope" value="casal">
   <div class="grid">
-   <div><label>Moeda</label><select id="cur"><option>EUR</option><option>BRL</option></select></div>
+   <div><label>Moeda</label><select id="cur" class="cursel"></select></div>
    <div><label>Data</label><input type="date" id="date"></div>
    <div><label>Valor total</label><input type="number" step="0.01" id="amount" inputmode="decimal"></div>
    <div><label>Mercado / loja</label><input id="store" placeholder="ex.: Tesco"></div>
@@ -224,6 +224,57 @@ nav button.on{background:linear-gradient(180deg,#ffc65c,#f0a020 60%,#c97d0a);col
  </div>
 </div>
 
+<div id="setModal" class="modal hide" role="dialog" aria-modal="true" aria-labelledby="setTitle">
+ <div class="modal-box set-box">
+  <div class="day-head"><h2 id="setTitle">⚙ Configurações</h2><button type="button" class="ghost" id="setClose" aria-label="Fechar">✕</button></div>
+  <div class="set-scroll">
+
+  <div class="set-sec">
+   <h3>👤 Perfil</h3>
+   <div class="grid">
+    <div><label for="pName">Nome</label><input id="pName" autocomplete="name"></div>
+    <div><label for="pBirth">Data de nascimento</label><input id="pBirth" type="date"></div>
+    <div><label for="pPhone">Telefone</label><input id="pPhone" type="tel" autocomplete="tel" placeholder="+353 ..."></div>
+    <div><label for="pCity">Cidade</label><input id="pCity" autocomplete="address-level2" placeholder="ex.: Dublin"></div>
+    <div><label for="pJob">Profissão</label><input id="pJob" autocomplete="organization-title"></div>
+    <div><label for="pSince">Juntos desde</label><input id="pSince" type="date"></div>
+   </div>
+   <div class="mut" style="margin-top:8px">E-mail: <span id="pEmail"></span></div>
+  </div>
+
+  <div class="set-sec">
+   <h3>🌍 País e moeda</h3>
+   <div class="grid">
+    <div><label for="pCountry">País</label><select id="pCountry"></select></div>
+    <div><label>Moeda principal</label><div id="pCurShow" class="cur-show"></div></div>
+   </div>
+   <div class="mut" style="margin-top:6px">A moeda é escolhida automaticamente pelo país e vira o padrão dos lançamentos, do orçamento e das contas fixas.</div>
+  </div>
+
+  <div class="set-sec">
+   <h3>🎨 Aparência</h3>
+   <div class="seg" id="themeSeg">
+    <button type="button" data-th="dark">🌙 Escuro</button>
+    <button type="button" data-th="light">☀️ Claro</button>
+   </div>
+  </div>
+
+  <div class="set-sec">
+   <h3>💞 Compartilhamento com o cônjuge</h3>
+   <label class="sw"><input type="checkbox" id="pShare"><span class="sl"></span><span>Mostrar meus gastos <b>"Só meu"</b> para o meu cônjuge</span></label>
+   <div class="mut" style="margin-top:6px">Os gastos do casal e as contas fixas os dois sempre veem. Com esta opção ligada, o seu cônjuge também passa a ver os seus gastos individuais, apenas para consulta: ele não consegue alterar nem apagar.</div>
+   <div id="partnerInfo" class="partner"></div>
+  </div>
+
+  <div id="setMsg" class="mut" style="min-height:18px"></div>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">
+   <button type="button" class="ghost" id="logout">Sair da conta</button>
+   <button type="button" id="setSave">Salvar</button>
+  </div>
+ </div>
+</div>
+
 <section id="mes" class="hide">
  <div class="card"><label>Mês</label><input type="month" id="month"></div>
  <div class="card share-card">
@@ -252,7 +303,7 @@ nav button.on{background:linear-gradient(180deg,#ffc65c,#f0a020 60%,#c97d0a);col
   <div class="grid">
    <div><label>Conta</label><input id="fxName" value="Aluguel"></div>
    <div><label>Valor mensal</label><input id="fxAmount" type="number" step="0.01" inputmode="decimal" placeholder="ex.: 1800"></div>
-   <div><label>Moeda</label><select id="fxCur"><option>EUR</option><option>BRL</option></select></div>
+   <div><label>Moeda</label><select id="fxCur" class="cursel"></select></div>
    <div><label>Dia do vencimento</label><input id="fxDay" type="number" min="1" max="31" inputmode="numeric" placeholder="ex.: 1"></div>
   </div>
   <div style="margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button id="fxSave">Adicionar conta fixa</button><span id="fxMsg" class="mut"></span></div>
@@ -361,6 +412,54 @@ nav button{font-size:13px;gap:5px;padding:10px 4px}
 .dcard .acts button{padding:5px 10px;font-size:12px}
 .pill{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid #2b3a31;color:#a9d9b4;margin-left:6px}
 .pill.eu{border-color:rgba(232,173,53,.45);color:#f5c060}
+.set-box{text-align:left;max-height:90vh;display:flex;flex-direction:column}
+.set-scroll{overflow-y:auto;-webkit-overflow-scrolling:touch;margin:0 -4px;padding:0 4px}
+.set-sec{background:#0a0d10;border:1px solid #1f2924;border-radius:14px;padding:12px;margin-bottom:10px}
+.set-sec h3{margin:0 0 10px;font-size:15px;color:#ffe08a}
+.cur-show{padding:10px;border-radius:10px;border:1px solid rgba(79,220,111,.45);color:#7fe39a;font-weight:700;background:#0d1114}
+.sw{display:flex;align-items:center;gap:10px;cursor:pointer;font-size:14px}
+.sw input{position:absolute;opacity:0;width:1px;height:1px}
+.sw .sl{flex:0 0 46px;height:26px;border-radius:999px;background:#26312b;position:relative;transition:background .2s;box-shadow:inset 0 2px 4px rgba(0,0,0,.6)}
+.sw .sl::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#cfd6d1;transition:transform .2s}
+.sw input:checked+.sl{background:linear-gradient(90deg,#1f9e48,#4fdc6f)}
+.sw input:checked+.sl::after{transform:translateX(20px);background:#fff}
+.sw input:focus-visible+.sl{outline:2px solid var(--gold);outline-offset:2px}
+.partner{margin-top:10px;font-size:13px}
+.partner .row{border-color:#1c2420}
+.pill.parc{border-color:rgba(120,180,255,.45);color:#9cc6ff}
+
+/* ===== TEMA CLARO ===== */
+body.light{--ink:#1d2420;--mut:#5d6b62;--line:#d9dfd9;background:radial-gradient(900px 520px at 50% -8%,rgba(79,220,111,.18),transparent 60%),#f4f6f2 fixed;color:#1d2420}
+body.light .card,body.light .modal-box{background:linear-gradient(165deg,#ffffff,#f3f6f1);border-color:rgba(200,150,40,.35);box-shadow:0 14px 26px -14px rgba(40,60,40,.35),inset 0 1px 0 #fff}
+body.light input,body.light select{background:#fff;border-color:#cfd8d0;color:#1d2420;box-shadow:inset 0 2px 4px rgba(0,0,0,.06)}
+body.light input:-webkit-autofill{-webkit-text-fill-color:#1d2420;-webkit-box-shadow:0 0 0 1000px #fff inset}
+body.light button.ghost,body.light .seg button,body.light .mbtn[data-cam=eu]{background:linear-gradient(180deg,#ffffff,#eef2ec);color:#1f5a34;border-color:rgba(31,158,72,.45);box-shadow:0 4px 0 #c9d3ca}
+body.light .seg button small{color:#5d6b62}
+body.light .seg button.on{background:linear-gradient(180deg,#ffe08a,#e8ad35 55%,#b07a12);color:#1a1200;box-shadow:0 4px 0 #a8770c}
+body.light nav{background:#e9eee8;border-color:rgba(200,150,40,.35);box-shadow:inset 0 2px 6px rgba(0,0,0,.08)}
+body.light nav button{color:#5d6b62}
+body.light .gauge{background:radial-gradient(circle at 50% 40%,#ffffff,#eef2ec 70%)}
+body.light .trk{stroke:#dfe6df}
+body.light .ctr span{color:#1d2420;text-shadow:none}
+body.light .ctr small,body.light .side b{color:#3c4a41}
+body.light .gfoot{color:#1d2420}
+body.light .cal-cell{background:#fff;border-color:#dbe2da;box-shadow:none}
+body.light .cal-cell .d{color:#2b352f}
+body.light .cal-cell.has{background:linear-gradient(160deg,rgba(79,220,111,.16),#fff 70%);border-color:rgba(31,158,72,.55)}
+body.light .cal-cell.has .s{color:#1f5a34}
+body.light .chip,body.light .dcard,body.light .set-sec,body.light #sharePrev,body.light .cur-show{background:#fff;border-color:#dbe2da;color:#1d2420}
+body.light .dcard .top b{color:#1d2420}
+body.light .bar{background:#e4eae3}
+body.light .row{border-bottom-color:#e2e8e1}
+body.light .set-sec h3,body.light .modal-box h2,body.light .day-head h2{color:#a8770c}
+body.light pre{color:#2f6b43}
+body.light .sw .sl{background:#cfd8d0}
+body.light .modal{background:rgba(30,40,30,.45)}
+body.light #gDisc stop:first-child{stop-color:#ffffff}
+body.light #gDisc stop:last-child{stop-color:#eef2ec}
+body.light .ring svg{filter:drop-shadow(0 10px 14px rgba(40,60,40,.25))}
+body.light .cal-cell.today{background:linear-gradient(180deg,#ffe08a,#e8ad35 60%,#b07a12);border-color:#e8ad35;box-shadow:0 4px 0 #a8770c}
+body.light .cal-cell.today .d,body.light .cal-cell.today .s{color:#1a1200}
 .share-card .keep{display:flex;align-items:center;gap:8px;font-size:13px;color:#b9c4bd;cursor:pointer}
 .share-card .keep input{width:18px;height:18px;accent-color:#4fdc6f;box-shadow:none;margin:0}
 .wa{display:flex;align-items:center;justify-content:center;border-radius:12px;padding:10px;font-weight:700;text-decoration:none;color:#06210f;background:linear-gradient(180deg,#8df0a5,#3ccb63 60%,#1f9e48);box-shadow:0 5px 0 #0d5a27}
@@ -390,7 +489,7 @@ const fb=initializeApp(window.FIREBASE_CONFIG);
 const auth=getAuth(fb);
 const db=initializeFirestore(fb,{localCache:persistentLocalCache()});
 
-let me=null, casalRows=[], meusRows=[], fixosRows=[], orc={}, pendingItems=[], unsubs=[];
+let me=null, casalRows=[], meusRows=[], fixosRows=[], parcRows=[], profiles={}, orc={}, pendingItems=[], unsubs=[], parcUnsub=null;
 
 /* ---------- login ---------- */
 let creating=false;
@@ -423,10 +522,10 @@ $('lForm').onsubmit=async(ev)=>{
     $('lMsg').textContent=msg||('Não foi possível: '+(c||err.message));
   }
 };
-$('logout').onclick=()=>signOut(auth);
+$('logout').onclick=()=>{ $('setModal').classList.add('hide'); signOut(auth); };
 
 onAuthStateChanged(auth,u=>{
-  unsubs.forEach(f=>f()); unsubs=[];
+  unsubs.forEach(f=>f()); unsubs=[]; if(parcUnsub){parcUnsub();parcUnsub=null;} parcRows=[]; profiles={};
   me=u;
   $('login').classList.toggle('hide',!!u);
   $('app').classList.toggle('hide',!u);
@@ -436,6 +535,7 @@ onAuthStateChanged(auth,u=>{
   unsubs.push(onSnapshot(collection(db,'casal'),s=>{casalRows=s.docs.map(d=>({...d.data(),id:d.id,_tipo:'casal'}));renderAll();},fail));
   unsubs.push(onSnapshot(collection(db,'users',u.uid,'gastos'),s=>{meusRows=s.docs.map(d=>({...d.data(),id:d.id,_tipo:'eu'}));renderAll();},fail));
   unsubs.push(onSnapshot(collection(db,'fixos'),s=>{fixosRows=s.docs.map(d=>({...d.data(),id:d.id}));renderFixos();renderCal();},()=>{}));
+  unsubs.push(onSnapshot(collection(db,'profiles'),s=>{profiles={};s.docs.forEach(d=>profiles[d.id]=d.data());onProfiles();},()=>{}));
   unsubs.push(onSnapshot(doc(db,'config','orc-'+today().slice(0,7)),s=>{orc=s.exists()?s.data():{};renderGauge();},()=>{}));
 });
 
@@ -534,7 +634,7 @@ $('orcSave').onclick=async()=>{
 };
 
 /* ---------- render ---------- */
-const all=()=>[...casalRows,...meusRows];
+const all=()=>[...casalRows,...meusRows,...parcRows];
 function renderAll(){renderGauge();renderCal();renderMonth();renderHist();renderFixos();renderDay();}
 const GC=2*Math.PI*80;
 function renderGauge(){
@@ -582,18 +682,19 @@ function block(title,o,cur,byKey){
 }
 $('month').onchange=renderMonth;
 function renderMonth(){
-  const m=$('month').value, rows=all().filter(r=>String(r.date||'').startsWith(m));
+  const m=$('month').value, rows=[...casalRows,...meusRows].filter(r=>String(r.date||'').startsWith(m)), prow=parcRows.filter(r=>String(r.date||'').startsWith(m));
   const curs=[...new Set(rows.map(r=>r.currency))];
   if(!curs.length){$('monthOut').innerHTML='<div class="card mut">Nenhum gasto neste mês.</div>';return;}
   $('monthOut').innerHTML=curs.map(cur=>{
     const rs=rows.filter(r=>r.currency===cur), acc=f=>{const o={};rs.forEach(r=>f(r).forEach(([k,v])=>o[k]=(o[k]||0)+v));return o;};
     const tc=rs.filter(r=>r._tipo==='casal').reduce((s,r)=>s+r.amount,0), tp=rs.filter(r=>r._tipo==='eu').reduce((s,r)=>s+r.amount,0);
-    return `<div class="card"><div class="mut">${esc(cur)}</div><div class="row"><span>Casal</span><b>${esc(fmt(tc,cur))}</b></div><div class="row"><span>Só meu</span><b>${esc(fmt(tp,cur))}</b></div><div class="row"><span>Total que eu vejo</span><b style="color:var(--acc)">${esc(fmt(tc+tp,cur))}</b></div></div>`
+    const tpp=prow.filter(r=>r.currency===cur).reduce((s,r)=>s+(+r.amount||0),0);
+    return `<div class="card"><div class="mut">${esc(cur)}</div><div class="row"><span>Casal</span><b>${esc(fmt(tc,cur))}</b></div><div class="row"><span>Só meu</span><b>${esc(fmt(tp,cur))}</b></div>${prow.length?`<div class="row"><span>Individuais de ${esc(partnerName())}</span><b>${esc(fmt(tpp,cur))}</b></div>`:''}<div class="row"><span>Total que eu vejo</span><b style="color:var(--acc)">${esc(fmt(tc+tp+tpp,cur))}</b></div></div>`
       +block('Por local',acc(r=>[[r.store||'(sem loja)',Number(r.amount)||0]]),cur)
       +block('Por necessidade',acc(splitNec),cur)
       +block('Quem pagou (casal)',acc(r=>r._tipo==='casal'?[[r.by===me.uid?'Eu':(r.byName||'Parceira(o)'),Number(r.amount)||0]]:[]),cur)
       +block('Por data',acc(r=>[[r.date,Number(r.amount)||0]]),cur,true);
-  }).join('')+'<div class="mut">Os gastos "Só meu" da outra pessoa não aparecem para você.</div>';
+  }).join('')+(parcRows.length||partnerShares()?'':'<div class="mut">Os gastos "Só meu" do seu cônjuge só aparecem se ele ligar o compartilhamento nas Configurações.</div>');
 }
 
 $('histNec').onchange=renderHist; $('histStore').oninput=renderHist;
@@ -604,7 +705,7 @@ function renderHist(){
   $('histOut').innerHTML='<div class="card">'+rows.slice(0,300).map(r=>{
     const mine=r._tipo==='eu'||r.by===me.uid;
     return `<div class="row"><div><div>${esc(r.store)} <span class="mut">· ${esc(r.category)} · ${esc(splitNec(r).map(x=>x[0]).join(' / '))}</span></div>
-     <div class="mut">${esc(r.date)} · ${r._tipo==='casal'?'casal · '+esc(r.by===me.uid?'eu':(r.byName||'parceira(o)')):'só meu'}</div></div>
+     <div class="mut">${esc(r.date)} · ${r._tipo==='casal'?'casal · '+esc(r.by===me.uid?'eu':(r.byName||'parceira(o)')):(r._tipo==='parc'?'individual de '+esc(partnerName()):'só meu')}</div></div>
      <div style="text-align:right"><b>${esc(fmt(r.amount,r.currency))}</b>${mine?`<div style="margin-top:6px;display:flex;gap:6px;justify-content:flex-end">
       ${r._tipo==='casal'?`<button class="ghost" data-move="${esc(r.id)}" style="padding:3px 8px;font-size:11px">p/ só meu</button>`:''}
       <button class="ghost" data-del="${esc(r.id)}" data-t="${r._tipo}" style="padding:3px 8px;font-size:11px">apagar</button></div>`:''}</div></div>`;
@@ -636,10 +737,10 @@ function renderDay(){
   if(!rows.length){ $('dayList').innerHTML='<div class="mut" style="padding:14px 0">Nenhum lançamento neste dia.</div>'; return; }
   $('dayList').innerHTML=rows.map(r=>{
     const mine=r._tipo==='eu'||r.by===me.uid;
-    const who=r._tipo==='casal'?('casal · lançado por '+(r.by===me.uid?'você':(r.byName||'parceira(o)'))):'só meu';
+    const who=r._tipo==='casal'?('casal · lançado por '+(r.by===me.uid?'você':(r.byName||'parceira(o)'))):(r._tipo==='parc'?'gasto individual de '+partnerName()+' (só leitura)':'só meu');
     const hora=r.createdAt?new Date(r.createdAt).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'';
     const items=(r.items&&r.items.length)?'<div class="items">'+r.items.map(i=>`<div class="${i.necessity==='supérfluo'?'sup':''}"><span>${i.necessity==='supérfluo'?'◇':'◆'} ${esc(i.name)}</span><span>${esc(fmt(i.amount,r.currency))}</span></div>`).join('')+'</div>':'';
-    return `<div class="dcard"><div class="top"><b>${esc(r.store)}<span class="pill ${r._tipo==='eu'?'eu':''}">${r._tipo==='casal'?'👫 casal':'🔒 só meu'}</span></b><span class="amt">${esc(fmt(r.amount,r.currency))}</span></div>
+    return `<div class="dcard"><div class="top"><b>${esc(r.store)}<span class="pill ${r._tipo==='eu'?'eu':(r._tipo==='parc'?'parc':'')}">${r._tipo==='casal'?'👫 casal':(r._tipo==='parc'?'👁 de '+esc(partnerName()):'🔒 só meu')}</span></b><span class="amt">${esc(fmt(r.amount,r.currency))}</span></div>
       <div class="meta">${esc(r.category||'')} · ${esc(splitNec(r).map(x=>x[0]).join(' / '))}${hora?' · '+esc(hora):''}<br>${esc(who)}${r.desc?' · '+esc(r.desc):''}</div>${items}
       ${mine?`<div class="acts">${r._tipo==='casal'?`<button class="ghost" data-dmove="${esc(r.id)}">p/ só meu</button>`:''}<button class="ghost" data-ddel="${esc(r.id)}" data-t="${r._tipo}">apagar</button></div>`:''}</div>`;
   }).join('');
@@ -648,6 +749,63 @@ function renderDay(){
   $('dayList').querySelectorAll('[data-ddel]').forEach(b=>b.onclick=async()=>{if(!arm(b))return;const r=find(b.dataset.ddel,b.dataset.t);if(r) await delRow(r).catch(()=>b.textContent='erro');});
   $('dayList').querySelectorAll('[data-dmove]').forEach(b=>b.onclick=async()=>{if(!arm(b))return;const r=find(b.dataset.dmove,'casal');if(!r)return;try{await saveRow({...r,scope:'eu'});await delRow(r);}catch(e){b.textContent='erro';}});
 }
+
+/* ---------- configurações ---------- */
+const CURS=['EUR','BRL','GBP','USD','CAD','AUD','CHF'];
+const COUNTRIES=[['IE','Irlanda','EUR'],['BR','Brasil','BRL'],['PT','Portugal','EUR'],['GB','Reino Unido','GBP'],['US','Estados Unidos','USD'],['ES','Espanha','EUR'],['FR','França','EUR'],['IT','Itália','EUR'],['DE','Alemanha','EUR'],['NL','Holanda','EUR'],['BE','Bélgica','EUR'],['AT','Áustria','EUR'],['CA','Canadá','CAD'],['AU','Austrália','AUD'],['CH','Suíça','CHF']];
+const curOf=cc=>(COUNTRIES.find(c=>c[0]===cc)||[])[2]||'EUR';
+function myProfile(){ return (me&&profiles[me.uid])||{}; }
+function mainCur(){ return myProfile().currency||'EUR'; }
+function partnerUid(){ return Object.keys(profiles).find(k=>me&&k!==me.uid)||null; }
+function partnerName(){ const p=profiles[partnerUid()]||{}; return p.name||'cônjuge'; }
+function partnerShares(){ const p=profiles[partnerUid()]; return !!(p&&p.shareWithPartner); }
+function fillCurrencies(){
+  const def=mainCur();
+  document.querySelectorAll('select.cursel').forEach(s=>{const keep=s.value; s.innerHTML=CURS.map(c=>`<option>${c}</option>`).join(''); s.value=(keep&&CURS.includes(keep)&&s.dataset.touched)?keep:def;});
+}
+document.addEventListener('change',e=>{ if(e.target.classList&&e.target.classList.contains('cursel')) e.target.dataset.touched=1; });
+function applyTheme(t){ document.body.classList.toggle('light',t==='light'); document.querySelectorAll('#themeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.th===t)); document.querySelector('meta[name=theme-color]').content=t==='light'?'#f4f6f2':'#0b0e11'; }
+let theme=(()=>{try{return localStorage.getItem('gastos-theme')||'dark';}catch(_){return 'dark';}})(); applyTheme(theme);
+document.querySelectorAll('#themeSeg button').forEach(b=>b.onclick=()=>{ theme=b.dataset.th; applyTheme(theme); try{localStorage.setItem('gastos-theme',theme);}catch(_){} });
+$('pCountry').innerHTML=COUNTRIES.map(c=>`<option value="${c[0]}">${esc(c[1])}</option>`).join('');
+$('pCountry').onchange=()=>{ $('pCurShow').textContent=curOf($('pCountry').value)+' · '+new Intl.NumberFormat('pt-BR',{style:'currency',currency:curOf($('pCountry').value)}).format(0).replace(/0[,.]00/,'').trim(); };
+function onProfiles(){
+  const p=myProfile();
+  if(p.theme&&p.theme!==theme){ theme=p.theme; applyTheme(theme); try{localStorage.setItem('gastos-theme',theme);}catch(_){} }
+  fillCurrencies();
+  // gastos individuais do cônjuge, se ele compartilhou
+  const pu=partnerUid(), share=partnerShares();
+  if(share&&pu&&!parcUnsub){ parcUnsub=onSnapshot(collection(db,'users',pu,'gastos'),s=>{parcRows=s.docs.map(d=>({...d.data(),id:d.id,_tipo:'parc'}));renderAll();},()=>{parcRows=[];renderAll();}); }
+  if(!share&&parcUnsub){ parcUnsub(); parcUnsub=null; parcRows=[]; }
+  renderAll();
+}
+function openSettings(){
+  const p=myProfile();
+  $('pName').value=p.name||me.displayName||''; $('pBirth').value=p.birth||''; $('pPhone').value=p.phone||'';
+  $('pCity').value=p.city||''; $('pJob').value=p.job||''; $('pSince').value=p.since||'';
+  $('pEmail').textContent=me.email||''; $('pCountry').value=p.country||'IE'; $('pCountry').onchange();
+  $('pShare').checked=!!p.shareWithPartner; applyTheme(theme);
+  const pu=partnerUid(), pp=profiles[pu];
+  $('partnerInfo').innerHTML=pu?`<div class="row"><span>Cônjuge</span><b>${esc(pp.name||'—')}</b></div><div class="row"><span>Compartilha os individuais com você</span><b>${pp.shareWithPartner?'Sim':'Não'}</b></div>`:'<span class="mut">Seu cônjuge ainda não salvou o perfil dele no app.</span>';
+  $('setMsg').textContent=''; $('setModal').classList.remove('hide');
+}
+$('gearBtn').onclick=openSettings;
+$('setClose').onclick=()=>$('setModal').classList.add('hide');
+$('setModal').onclick=e=>{ if(e.target===$('setModal')) $('setModal').classList.add('hide'); };
+$('setSave').onclick=async()=>{
+  const cc=$('pCountry').value;
+  const data={name:$('pName').value.trim(),birth:$('pBirth').value,phone:$('pPhone').value.trim(),city:$('pCity').value.trim(),job:$('pJob').value.trim(),since:$('pSince').value,
+    country:cc,currency:curOf(cc),theme,shareWithPartner:$('pShare').checked,email:me.email||'',updatedAt:new Date().toISOString()};
+  $('setSave').disabled=true; $('setMsg').textContent='Salvando…';
+  try{
+    await setDoc(doc(db,'profiles',me.uid),data);
+    if(data.name&&data.name!==me.displayName){ try{ await updateProfile(me,{displayName:data.name}); }catch(_){} }
+    document.querySelectorAll('select.cursel').forEach(s=>delete s.dataset.touched);
+    $('setMsg').textContent='Salvo ✓'; setTimeout(()=>$('setModal').classList.add('hide'),700);
+  }catch(e){ $('setMsg').textContent='Erro ao salvar: '+(e.code||e.message); }
+  $('setSave').disabled=false;
+};
+fillCurrencies();
 
 /* ---------- compartilhar resumo ---------- */
 function buildSummary(){
