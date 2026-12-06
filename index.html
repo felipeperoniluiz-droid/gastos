@@ -164,8 +164,13 @@ nav button.on{background:linear-gradient(180deg,#ffc65c,#f0a020 60%,#c97d0a);col
  </div>
 
  <div class="card hide" id="formWrap">
+  <label>De quem é este gasto?</label>
+  <div class="seg" id="scopeSeg">
+   <button type="button" data-s="casal" class="on">👫 Casal<small>os dois veem</small></button>
+   <button type="button" data-s="eu">🔒 Só meu<small>só você vê</small></button>
+  </div>
+  <input type="hidden" id="scope" value="casal">
   <div class="grid">
-   <div><label>Tipo</label><select id="scope"><option value="casal">Casal (compartilhado)</option><option value="eu">Só meu (privado)</option></select></div>
    <div><label>Moeda</label><select id="cur"><option>EUR</option><option>BRL</option></select></div>
    <div><label>Data</label><input type="date" id="date"></div>
    <div><label>Valor total</label><input type="number" step="0.01" id="amount" inputmode="decimal"></div>
@@ -285,6 +290,11 @@ nav button{font-size:13px;gap:5px;padding:10px 4px}
 .tag.late{background:rgba(255,122,92,.15);color:#ff9a70;border:1px solid rgba(255,122,92,.5)}
 .cal-cell .fx{display:block;font-size:10px;color:#f5c060;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cal-cell.today .fx{color:#3a2a00}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+.seg button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 8px;font-size:16px;background:linear-gradient(180deg,#141a1d,#0d1114);color:#cfeed6;border:1px solid #26312b;box-shadow:0 4px 0 #050706}
+.seg button small{font-size:11px;font-weight:500;color:#8f9a93}
+.seg button.on{background:linear-gradient(180deg,#ffe08a,#e8ad35 55%,#b07a12);color:#1a1200;border-color:#ffe08a;box-shadow:0 4px 0 #6e4b08,0 0 14px rgba(232,173,53,.45)}
+.seg button.on small{color:#3a2a00}
 </style>
 <script src="config.js"></script>
 <script type="module">
@@ -390,8 +400,11 @@ $('save').onclick=async()=>{
 };
 
 /* ---------- foto da nota ---------- */
+function setScope(s){$('scope').value=s;document.querySelectorAll('#scopeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.s===s));}
+document.querySelectorAll('#scopeSeg button').forEach(b=>b.onclick=()=>setScope(b.dataset.s));
+function showForm(){ $('formWrap').classList.remove('hide'); setTimeout(()=>$('formWrap').scrollIntoView({behavior:'smooth',block:'start'}),50); }
 $('camBtn').onclick=()=>$('photo').click();
-$('manBtn').onclick=()=>$('formWrap').classList.toggle('hide');
+$('manBtn').onclick=()=>{ if($('formWrap').classList.contains('hide')) showForm(); else $('formWrap').classList.add('hide'); };
 
 function shrink(file,max=1600){return new Promise((ok,err)=>{const img=new Image();img.onload=()=>{const k=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',0.85).split(',')[1]);};img.onerror=err;img.src=URL.createObjectURL(file);});}
 function loadScript(src){return new Promise((ok,err)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=err;document.head.appendChild(s);});}
@@ -432,7 +445,7 @@ async function readSimple(file){
 }
 $('photo').onchange=async e=>{
   const f=e.target.files[0]; if(!f) return;
-  $('formWrap').classList.remove('hide'); pendingItems=[];
+  showForm(); pendingItems=[];
   if(!(await readAI(f))) await readSimple(f);
 };
 
