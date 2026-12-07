@@ -461,6 +461,9 @@ body.readonly #inicio .orc,body.readonly #launchCard{display:none!important}
 body.light .hsrc button{background:#fff;color:#1f5a34;border-color:rgba(31,158,72,.45);box-shadow:0 3px 0 #c9d3ca}
 body.light .hsrc button.on{background:linear-gradient(180deg,#ffe08a,#e8ad35 55%,#b07a12);color:#1a1200}
 .space-hist{width:100%;margin-top:4px}
+.space-head.rb{flex-direction:column;justify-content:center;text-align:center;gap:4px;margin-bottom:12px}
+.rb-logo{width:62%;max-width:260px;height:auto;filter:drop-shadow(0 4px 10px rgba(0,0,0,.6)) drop-shadow(0 0 14px rgba(232,173,53,.25))}
+body.light .rb-logo{filter:drop-shadow(0 2px 6px rgba(120,80,0,.25))}
 .space-head{display:flex;align-items:center;gap:10px;margin:0 2px 10px;font-size:18px;font-weight:700;color:#ffe08a}
 .space-head small{display:block;font-size:12px;font-weight:500;color:var(--mut)}
 .space-head .ic{font-size:26px}
@@ -871,7 +874,7 @@ function renderGauge(){
     $('sideR').innerHTML=esc(partnerName()==='cônjuge'?'Cônjuge':partnerName())+'<b>'+esc(fmt(other,cur))+'</b>';
   } else if(space==='rb'){
     const maior=rows.reduce((mx,r)=>Math.max(mx,+r.amount||0),0);
-    $('sideL').innerHTML='Lançamentos<b>'+rows.length+'</b>';
+    $('sideL').innerHTML='Lançados<b>'+rows.length+'</b>';
     $('sideR').innerHTML='Maior gasto<b>'+esc(fmt(maior,cur))+'</b>';
   } else {
     const nec={}; rows.forEach(r=>splitNec(r).forEach(([k,v])=>nec[k]=(nec[k]||0)+v));
@@ -907,7 +910,10 @@ function setSpace(s){
   document.body.classList.toggle('readonly',s==='parc');
   space=s; calSel=null;
   const [ic,t,sub]=SPACES[s];
-  $('spaceHead').innerHTML=`<span class="ic">${ic}</span><div>${esc(t)}<small>${esc(sub)}</small></div>`;
+  $('spaceHead').classList.toggle('rb',s==='rb');
+  $('spaceHead').innerHTML=s==='rb'
+    ? `<img src="icons/rb-logo.png" class="rb-logo" alt="RB Beauty & Aesthetics"><small>Despesas da clínica · só você vê</small>`
+    : `<span class="ic">${ic}</span><div>${esc(t)}<small>${esc(sub)}</small></div>`;
   document.querySelectorAll('#mainNav button').forEach(x=>x.classList.toggle('on',x.dataset.tab===s));
   renderGauge(); renderCal();
 }
