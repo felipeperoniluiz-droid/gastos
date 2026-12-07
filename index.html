@@ -207,6 +207,7 @@ nav button.on{background:linear-gradient(180deg,#ffc65c,#f0a020 60%,#c97d0a);col
    <div><label>Necessidade</label><select id="nec"><option value="essencial">Essencial</option><option value="supérfluo">Supérfluo</option><option value="misto">Misto (por item)</option></select></div>
    <div><label>Descrição (opcional)</label><input id="desc"></div>
   </div>
+  <div id="fotoPrev" class="foto-prev hide"><img id="fotoPrevImg" alt="Foto da nota"><span>📎 A foto da nota será salva junto com o gasto</span></div>
   <div id="ocr" class="mut" style="margin-top:10px"></div>
   <pre id="ocrText" class="hide"></pre>
   <details id="rawWrap" class="hide raw"><summary>ver texto lido</summary><pre id="rawTxt"></pre></details>
@@ -234,6 +235,15 @@ nav button.on{background:linear-gradient(180deg,#ffc65c,#f0a020 60%,#c97d0a);col
    <a id="shareWa" class="wa" target="_blank" rel="noopener">WhatsApp</a>
    <button type="button" class="ghost" id="shareCopy">Copiar texto</button>
   </div>
+ </div>
+</div>
+
+<div id="fotoModal" class="modal hide" role="dialog" aria-modal="true" aria-labelledby="fotoTitle">
+ <div class="modal-box foto-box">
+  <div class="day-head"><button type="button" class="ghost back" id="fotoClose" aria-label="Voltar">← Voltar</button><h2 id="fotoTitle">Nota</h2></div>
+  <div id="fotoWrap" class="foto-wrap"><div class="mut" id="fotoMsg">Carregando foto…</div><img id="fotoImg" class="hide" alt="Foto da nota"></div>
+  <div class="mut" style="font-size:12px;margin-top:6px;text-align:center">Toque na foto para ampliar · use dois dedos para dar zoom</div>
+  <a id="fotoDl" class="wa hide" style="margin-top:10px" download="nota.jpg">⬇ Baixar foto</a>
  </div>
 </div>
 
@@ -423,6 +433,14 @@ nav button{font-size:13px;gap:5px;padding:10px 4px}
 .seg button small{font-size:11px;font-weight:500;color:#8f9a93}
 .seg button.on{background:linear-gradient(180deg,#ffe08a,#e8ad35 55%,#b07a12);color:#1a1200;border-color:#ffe08a;box-shadow:0 4px 0 #6e4b08,0 0 14px rgba(232,173,53,.45)}
 .seg button.on small{color:#3a2a00}
+.foto-prev{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:13px;color:var(--gold,#d4af37)}
+.foto-prev img{width:54px;height:72px;object-fit:cover;border-radius:8px;border:1px solid rgba(212,175,55,.5)}
+#fotoModal{z-index:60}
+.foto-box{max-width:560px;width:100%;text-align:left}
+.foto-wrap{max-height:70vh;overflow:auto;border-radius:12px;background:#111;text-align:center;-webkit-overflow-scrolling:touch}
+.foto-wrap img{width:100%;height:auto;display:block}
+.foto-wrap.zoom img{width:230%;max-width:none}
+.foto-wrap .mut{padding:40px 10px}
 .modal{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.65);backdrop-filter:blur(4px);padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
 @media(min-width:600px){.modal{align-items:center}}
 .modal-box{width:100%;max-width:420px;background:linear-gradient(165deg,#161c20,#0d1114);border:1px solid rgba(232,173,53,.35);border-radius:22px;padding:20px 16px 16px;text-align:center;box-shadow:0 30px 60px rgba(0,0,0,.9),0 0 30px rgba(79,220,111,.08);animation:up .25s ease-out}
@@ -644,7 +662,23 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
 /* ---------- gravação ---------- */
 const refOf=r=>r.scope==='casal'?doc(db,'casal',r.id):r.scope==='rb'?doc(db,'users',me.uid,'rb',r.id):doc(db,'users',me.uid,'gastos',r.id);
 async function saveRow(r){const c={...r};delete c._tipo;await setDoc(refOf(c),c);}
-async function delRow(r){await deleteDoc(refOf({...r,scope:r._tipo}));}
+async function delRow(r){await deleteDoc(refOf({...r,scope:r._tipo})); if(r.foto) deleteDoc(fotoRef(r._tipo,r.id)).catch(()=>{});}
+const fotoRef=(scope,id)=>scope==='casal'?doc(db,'casalFotos',id):doc(db,'users',me.uid,'fotos',id);
+// foto colorida, nítida, e pequena o bastante para caber no banco (limite ~1 MB por registro)
+function fotoNota(file){return new Promise((ok,err)=>{const img=new Image();img.onload=()=>{
+  let max=2400,q=.88,out='';
+  for(let t=0;t<12;t++){
+    const k=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));
+    const c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);
+    const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);
+    out=c.toDataURL('image/jpeg',q); if(out.length<900000) break;
+    if(q>.66) q-=.08; else max=Math.round(max*.85);
+  }
+  URL.revokeObjectURL(img.src); out.length<1000000?ok(out):err(new Error('foto grande demais'));
+};img.onerror=err;img.src=URL.createObjectURL(file);});}
+async function moveFoto(r,to){ if(!r.foto) return; try{const sn=await getDoc(fotoRef(r._tipo,r.id)); if(sn.exists()) await setDoc(fotoRef(to,r.id),{...sn.data(),by:me.uid});}catch(_){} }
+let pendingFoto=null;
+function setPendingFoto(f){ pendingFoto=f; if(f){ const u=URL.createObjectURL(f); $('fotoPrevImg').src=u; $('fotoPrev').classList.remove('hide'); } else { $('fotoPrev').classList.add('hide'); $('fotoPrevImg').removeAttribute('src'); } }
 
 $('save').onclick=async()=>{
   const amount=parseFloat($('amount').value);
@@ -652,15 +686,21 @@ $('save').onclick=async()=>{
   if(!$('store').value.trim()){$('msg').textContent='Informe a loja.';return;}
   const row={id:editing?editing.id:uid(),scope:$('scope').value,by:editing?editing.by:me.uid,byName:editing?(editing.byName||''):(me.displayName||''),date:$('date').value,store:$('store').value.trim(),
     amount,currency:$('cur').value,category:$('cat').value,necessity:$('nec').value,desc:$('desc').value.trim(),items:pendingItems,createdAt:editing?(editing.createdAt||new Date().toISOString()):new Date().toISOString()};
-  if(editing) row.editedAt=new Date().toISOString();
+  if(editing){ row.editedAt=new Date().toISOString(); if(editing.foto) row.foto=true; }
   const wasEdit=!!editing;
   $('save').disabled=true; $('msg').textContent='Gravando…';
   try{
+    if(pendingFoto&&!wasEdit){
+      try{ const data=await fotoNota(pendingFoto);
+        setDoc(fotoRef(row.scope,row.id),{data,by:me.uid,createdAt:row.createdAt}).catch(e=>{$('msg').textContent='Gasto salvo, mas a foto falhou: '+(e.code||e.message);});
+        row.foto=true;
+      }catch(_){ /* sem foto, segue o lançamento */ }
+    }
     // com cache local, a gravação aparece na hora e sincroniza quando houver internet
     saveRow(row).catch(e=>{$('msg').textContent='Erro ao sincronizar: '+(e.code||e.message);});
     $('msg').textContent=wasEdit?'Alterado ✓':'Lançado ✓'; endEdit();
     ['amount','store','desc'].forEach(i=>$(i).value='');pendingItems=[];$('nec').value='essencial';
-    $('ocr').textContent='';$('ocrText').classList.add('hide');$('photo').value='';
+    $('ocr').textContent='';$('ocrText').classList.add('hide');$('photo').value='';setPendingFoto(null);
     setTimeout(()=>{$('formWrap').classList.add('hide');$('msg').textContent='';},900);
   }catch(e){$('msg').textContent='Erro: '+(e.code||e.message);}
   $('save').disabled=false;
@@ -668,7 +708,7 @@ $('save').onclick=async()=>{
 
 /* ---------- editar lançamento ---------- */
 let editing=null;
-function endEdit(){ editing=null; $('save').textContent='Lançar Gasto'; $('amount').classList.remove('check'); }
+function endEdit(){ setPendingFoto(null); editing=null; $('save').textContent='Lançar Gasto'; $('amount').classList.remove('check'); }
 function openEdit(r){
   const s=r._tipo==='rb'?'rb':r._tipo==='casal'?'casal':'eu';
   editing=r; setScope(s);
@@ -843,7 +883,7 @@ async function readSimple(file){
 }
 $('photo').onchange=async e=>{
   const f=e.target.files[0]; if(!f) return;
-  showForm('Confira a nota'); pendingItems=[]; $('rawWrap').classList.add('hide'); $('rawWrap').open=false;
+  showForm('Confira a nota'); setPendingFoto(f); pendingItems=[]; $('rawWrap').classList.add('hide'); $('rawWrap').open=false;
   if(!(await readAI(f))) await readSimple(f);
 };
 
@@ -1006,14 +1046,16 @@ function renderHist(){
        <div class="mut">${esc(r.category)} · ${esc(splitNec(r).map(x=>x[0]).join(' / '))}</div>
        <div class="mut">${esc(r.date)} · ${tipo}</div></div>
      <b class="hamt">${esc(fmt(r.amount,r.currency))}</b>
-     ${mine?`<div class="hacts">${r._tipo==='casal'?`<button class="ghost" data-move="${esc(r.id)}">🔒 Passar p/ só meu</button>`:''}<button class="ghost" data-edit="${esc(r.id)}" data-t="${r._tipo}">✏️ Editar</button><button class="ghost" data-del="${esc(r.id)}" data-t="${r._tipo}">🗑 Apagar</button></div>`:''}</div>`;
+     ${r.foto&&r._tipo==='casal'&&!mine?`<div class="hacts"><button class="ghost" data-foto="${esc(r.id)}" data-t="${r._tipo}">🧾 Ver nota</button></div>`:''}
+     ${mine?`<div class="hacts">${r.foto?`<button class="ghost" data-foto="${esc(r.id)}" data-t="${r._tipo}">🧾 Ver nota</button>`:''}${r._tipo==='casal'?`<button class="ghost" data-move="${esc(r.id)}">🔒 Passar p/ só meu</button>`:''}<button class="ghost" data-edit="${esc(r.id)}" data-t="${r._tipo}">✏️ Editar</button><button class="ghost" data-del="${esc(r.id)}" data-t="${r._tipo}">🗑 Apagar</button></div>`:''}</div>`;
   }).join('')+'</div>';
   const find=(id,t)=>[...all(),...rbRows].find(x=>x.id===id&&(!t||x._tipo===t));
   const arm=b=>{if(b.dataset.armed)return true;b.dataset.armed=1;b.textContent='confirmar?';setTimeout(()=>{delete b.dataset.armed;},4000);return false;};
+  $('histOut').querySelectorAll('[data-foto]').forEach(b=>b.onclick=()=>{const r=find(b.dataset.foto,b.dataset.t); if(r) openFoto(r);});
   $('histOut').querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{const r=find(b.dataset.edit,b.dataset.t); if(r) openEdit(r);});
   $('histOut').querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{if(!arm(b))return;const r=find(b.dataset.del,b.dataset.t);if(r) await delRow(r).catch(e=>b.textContent='erro');});
   $('histOut').querySelectorAll('[data-move]').forEach(b=>b.onclick=async()=>{if(!arm(b))return;const r=find(b.dataset.move,'casal');if(!r)return;
-    try{await saveRow({...r,scope:'eu'});await delRow(r);}catch(e){b.textContent='erro';}});
+    try{await moveFoto(r,'eu');await saveRow({...r,scope:'eu'});await delRow(r);}catch(e){b.textContent='erro';}});
 }
 
 /* ---------- janela do dia ---------- */
@@ -1041,14 +1083,33 @@ function renderDay(){
     const items=(r.items&&r.items.length)?'<div class="items">'+r.items.map(i=>`<div class="${i.necessity==='supérfluo'?'sup':''}"><span>${i.necessity==='supérfluo'?'◇':'◆'} ${esc(i.name)}</span><span>${esc(fmt(i.amount,r.currency))}</span></div>`).join('')+'</div>':'';
     return `<div class="dcard"><div class="top"><b>${esc(r.store)}<span class="pill ${r._tipo==='eu'?'eu':(r._tipo==='parc'?'parc':'')}">${r._tipo==='casal'?'👫 casal':(r._tipo==='parc'?'👁 de '+esc(partnerName()):(r._tipo==='rb'?'💼 RB':'🔒 só meu'))}</span></b><span class="amt">${esc(fmt(r.amount,r.currency))}</span></div>
       <div class="meta">${esc(r.category||'')} · ${esc(splitNec(r).map(x=>x[0]).join(' / '))}${hora?' · '+esc(hora):''}<br>${esc(who)}${r.desc?' · '+esc(r.desc):''}</div>${items}
-      ${mine?`<div class="acts">${r._tipo==='casal'?`<button class="ghost" data-dmove="${esc(r.id)}">🔒 Passar p/ só meu</button>`:''}<button class="ghost" data-dedit="${esc(r.id)}" data-t="${r._tipo}">✏️ Editar</button><button class="ghost" data-ddel="${esc(r.id)}" data-t="${r._tipo}">🗑 Apagar</button></div>`:''}</div>`;
+      ${r.foto&&r._tipo==='casal'&&!mine?`<div class="acts"><button class="ghost" data-dfoto="${esc(r.id)}" data-t="${r._tipo}">🧾 Ver nota</button></div>`:''}
+      ${mine?`<div class="acts">${r.foto?`<button class="ghost" data-dfoto="${esc(r.id)}" data-t="${r._tipo}">🧾 Ver nota</button>`:''}${r._tipo==='casal'?`<button class="ghost" data-dmove="${esc(r.id)}">🔒 Passar p/ só meu</button>`:''}<button class="ghost" data-dedit="${esc(r.id)}" data-t="${r._tipo}">✏️ Editar</button><button class="ghost" data-ddel="${esc(r.id)}" data-t="${r._tipo}">🗑 Apagar</button></div>`:''}</div>`;
   }).join('');
   const find=(id,t)=>[...all(),...rbRows].find(x=>x.id===id&&(!t||x._tipo===t));
   const arm=b=>{if(b.dataset.armed)return true;b.dataset.armed=1;b.textContent='confirmar?';setTimeout(()=>{delete b.dataset.armed;},4000);return false;};
+  $('dayList').querySelectorAll('[data-dfoto]').forEach(b=>b.onclick=()=>{const r=find(b.dataset.dfoto,b.dataset.t); if(r) openFoto(r);});
   $('dayList').querySelectorAll('[data-dedit]').forEach(b=>b.onclick=()=>{const r=find(b.dataset.dedit,b.dataset.t); if(r) openEdit(r);});
   $('dayList').querySelectorAll('[data-ddel]').forEach(b=>b.onclick=async()=>{if(!arm(b))return;const r=find(b.dataset.ddel,b.dataset.t);if(r) await delRow(r).catch(()=>b.textContent='erro');});
-  $('dayList').querySelectorAll('[data-dmove]').forEach(b=>b.onclick=async()=>{if(!arm(b))return;const r=find(b.dataset.dmove,'casal');if(!r)return;try{await saveRow({...r,scope:'eu'});await delRow(r);}catch(e){b.textContent='erro';}});
+  $('dayList').querySelectorAll('[data-dmove]').forEach(b=>b.onclick=async()=>{if(!arm(b))return;const r=find(b.dataset.dmove,'casal');if(!r)return;try{await moveFoto(r,'eu');await saveRow({...r,scope:'eu'});await delRow(r);}catch(e){b.textContent='erro';}});
 }
+
+/* ---------- foto da nota: visualizar ---------- */
+async function openFoto(r){
+  $('fotoTitle').textContent=(r.store||'Nota')+' · '+(r.date||'');
+  $('fotoImg').classList.add('hide'); $('fotoImg').removeAttribute('src'); $('fotoDl').classList.add('hide');
+  $('fotoWrap').classList.remove('zoom'); $('fotoMsg').textContent='Carregando foto…'; $('fotoMsg').classList.remove('hide');
+  $('fotoModal').classList.remove('hide');
+  try{
+    const sn=await getDoc(fotoRef(r._tipo,r.id));
+    if(!sn.exists()){ $('fotoMsg').textContent='Foto não encontrada (pode ainda estar sincronizando).'; return; }
+    const d=sn.data().data; $('fotoImg').src=d; $('fotoImg').classList.remove('hide'); $('fotoMsg').classList.add('hide');
+    $('fotoDl').href=d; $('fotoDl').download=('nota '+(r.store||'')+' '+(r.date||'')).trim().replace(/[^A-Za-z0-9À-ú\- ]+/g,'').replace(/\s+/g,'-')+'.jpg'; $('fotoDl').classList.remove('hide');
+  }catch(e){ $('fotoMsg').textContent='Não consegui abrir a foto ('+(e.code||e.message)+').'; }
+}
+$('fotoImg').onclick=()=>$('fotoWrap').classList.toggle('zoom');
+$('fotoClose').onclick=()=>$('fotoModal').classList.add('hide');
+$('fotoModal').onclick=e=>{ if(e.target===$('fotoModal')) $('fotoModal').classList.add('hide'); };
 
 /* ---------- configurações ---------- */
 const CURS=['EUR','BRL','GBP','USD','CAD','AUD','CHF'];
@@ -1194,7 +1255,7 @@ $('fxSave').onclick=async()=>{
 
 /* ---------- voltar (botões + gesto de voltar do celular) ---------- */
 $('formBack').onclick=$('formBack2').onclick=()=>{ $('formWrap').classList.add('hide'); endEdit(); };
-const LAYERS=['formWrap','camModal','dayModal','shareModal','setModal'];
+const LAYERS=['formWrap','camModal','dayModal','shareModal','setModal','fotoModal'];
 const layerObs=new MutationObserver(ms=>ms.forEach(m=>{
   const el=m.target, open=!el.classList.contains('hide');
   if(open&&el.dataset.hist!=='1'){ el.dataset.hist='1'; history.pushState({ui:el.id},''); }

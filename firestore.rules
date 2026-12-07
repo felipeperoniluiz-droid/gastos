@@ -1,0 +1,63 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // TROQUE pelos dois e-mails de vocês (exatamente como usados no login)
+    function doCasal() {
+      return request.auth != null &&
+        request.auth.token.email in ['felipeperoniluiz@gmail.com', 'renatabecker13@gmail.com'];
+    }
+
+    // Gastos compartilhados: os dois leem; cada um só cria, altera ou apaga o que lançou
+    match /casal/{id} {
+      allow read: if doCasal();
+      allow create: if doCasal() && request.resource.data.by == request.auth.uid;
+      allow update, delete: if doCasal() && resource.data.by == request.auth.uid;
+    }
+
+    // Fotos das notas do casal: os dois veem; só quem lançou grava ou apaga
+    match /casalFotos/{id} {
+      allow read: if doCasal();
+      allow create: if doCasal() && request.resource.data.by == request.auth.uid;
+      allow update, delete: if doCasal() && resource.data.by == request.auth.uid;
+    }
+
+    // Orçamento do mês: os dois leem e editam
+    match /config/{id} {
+      allow read, write: if doCasal();
+    }
+
+    // Contas fixas (aluguel etc.): os dois leem e editam
+    match /fixos/{id} {
+      allow read, write: if doCasal();
+    }
+
+    // Perfil de cada um: os dois leem; cada um só edita o próprio
+    match /profiles/{uid} {
+      allow read: if doCasal();
+      allow write: if doCasal() && request.auth.uid == uid;
+    }
+
+    // Gastos "Só meu": só o dono altera. O cônjuge só lê se o dono ligou o compartilhamento.
+    match /users/{uid}/gastos/{id} {
+      allow read: if doCasal() && (request.auth.uid == uid ||
+        get(/databases/$(database)/documents/profiles/$(uid)).data.get('shareWithPartner', false) == true);
+      allow write: if doCasal() && request.auth.uid == uid;
+    }
+
+    // Contas fixas pessoais ("Só minha"): só o dono vê e mexe
+    match /users/{uid}/fixos/{id} {
+      allow read, write: if doCasal() && request.auth.uid == uid;
+    }
+
+    // Áreas privadas de cada um (metas pessoais, despesas da RB etc.): só o dono
+    match /users/{uid}/{area}/{id} {
+      allow read, write: if doCasal() && request.auth.uid == uid;
+    }
+
+    // Todo o resto: bloqueado
+    match /{path=**} {
+      allow read, write: if false;
+    }
+  }
+}
