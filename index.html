@@ -243,6 +243,7 @@ nav button.on{background:linear-gradient(180deg,#ffc65c,#f0a020 60%,#c97d0a);col
    <div><label>Necessidade</label><select id="nec"><option value="essencial">Essencial</option><option value="supérfluo">Supérfluo</option><option value="misto">Misto (por item)</option></select></div>
    <div><label>Descrição (opcional)</label><input id="desc"></div>
   </div>
+  <label class="ghost attach-btn" id="attachLbl"><input type="file" id="photoAttach" accept="image/*" class="hide"><span id="attachTxt">📎 Anexar foto da nota</span></label>
   <div id="fotoPrev" class="foto-prev hide"><img id="fotoPrevImg" alt="Foto da nota"><span>📎 A foto da nota será salva junto com o gasto</span></div>
   <div id="ocr" class="mut" style="margin-top:10px"></div>
   <pre id="ocrText" class="hide"></pre>
@@ -486,6 +487,7 @@ input[type=month]::-webkit-date-and-time-value,input[type=date]::-webkit-date-an
 .seg button small{font-size:11px;font-weight:500;color:#8f9a93}
 .seg button.on{background:linear-gradient(180deg,#ffe08a,#e8ad35 55%,#b07a12);color:#1a1200;border-color:#ffe08a;box-shadow:0 4px 0 #6e4b08,0 0 14px rgba(232,173,53,.45)}
 .seg button.on small{color:#3a2a00}
+.attach-btn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:12px;padding:11px;border-radius:12px;border:1px dashed rgba(232,173,53,.55);color:var(--gold);font-size:14px;cursor:pointer;box-sizing:border-box}
 .foto-prev{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:13px;color:var(--gold,#d4af37)}
 .foto-prev img{width:54px;height:72px;object-fit:cover;border-radius:8px;border:1px solid rgba(212,175,55,.5)}
 #fotoModal{z-index:60}
@@ -701,7 +703,12 @@ onAuthStateChanged(auth,u=>{
   unsubs.push(onSnapshot(doc(db,'users',u.uid,'config','orc-eu-'+today().slice(0,7)),s=>{orcEu=s.exists()?s.data():{};renderGauge();},()=>{}));
   $('mainNav').querySelector('.rbtab').classList.toggle('hide',!isRB()); document.querySelector('#histSrc .rbsrc').classList.toggle('hide',!isRB());
   if(isRB()){
-    unsubs.push(onSnapshot(collection(db,'users',u.uid,'rb'),s=>{rbRows=s.docs.map(d=>({...d.data(),id:d.id,_tipo:'rb'}));renderAll();},()=>{}));
+    let rbMig=false;
+    unsubs.push(onSnapshot(collection(db,'users',u.uid,'rb'),s=>{rbRows=s.docs.map(d=>({...d.data(),id:d.id,_tipo:'rb'}));renderAll();
+      if(!rbMig&&!(s.metadata&&s.metadata.fromCache)){ rbMig=true; rbRows.filter(r=>r.foto).forEach(async r=>{ try{ // fotos antigas da RB → pasta só da RB
+        const o=await getDoc(doc(db,'users',u.uid,'fotos',r.id)); if(!o.exists()) return;
+        await setDoc(doc(db,'users',u.uid,'rbfotos',r.id),o.data()); await deleteDoc(doc(db,'users',u.uid,'fotos',r.id)); }catch(_){ } }); }
+    },()=>{}));
     unsubs.push(onSnapshot(doc(db,'users',u.uid,'config','orc-rb-'+today().slice(0,7)),s=>{orcRb=s.exists()?s.data():{};renderGauge();renderRbMonth();},()=>{}));
     unsubs.push(onSnapshot(collection(db,'users',u.uid,'rbfixos'),s=>{fxRb=s.docs.map(d=>({...d.data(),id:d.id,_tipo:'rb'}));renderRbFix();renderRbAlert();syncPush();renderRbMonth();renderCal();renderDay();},()=>{}));
   }
@@ -723,8 +730,8 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
 /* ---------- gravação ---------- */
 const refOf=r=>r.scope==='casal'?doc(db,'casal',r.id):r.scope==='rb'?doc(db,'users',me.uid,'rb',r.id):doc(db,'users',me.uid,'gastos',r.id);
 async function saveRow(r){const c={...r};delete c._tipo;await setDoc(refOf(c),c);}
-async function delRow(r){await deleteDoc(refOf({...r,scope:r._tipo})); if(r.foto) deleteDoc(fotoRef(r._tipo,r.id)).catch(()=>{});}
-const fotoRef=(scope,id)=>scope==='casal'?doc(db,'casalFotos',id):doc(db,'users',me.uid,'fotos',id);
+async function delRow(r){await deleteDoc(refOf({...r,scope:r._tipo})); if(r.foto){ deleteDoc(fotoRef(r._tipo,r.id)).catch(()=>{}); if(r._tipo==='rb') deleteDoc(doc(db,'users',me.uid,'fotos',r.id)).catch(()=>{}); }}
+const fotoRef=(scope,id)=>scope==='casal'?doc(db,'casalFotos',id):scope==='rb'?doc(db,'users',me.uid,'rbfotos',id):scope==='parc'?doc(db,'users',partnerUid()||'x','fotos',id):doc(db,'users',me.uid,'fotos',id);
 // foto colorida, nítida, e pequena o bastante para caber no banco (limite ~1 MB por registro)
 function fotoNota(file){return new Promise((ok,err)=>{const img=new Image();img.onload=()=>{
   let max=2400,q=.88,out='';
@@ -739,7 +746,8 @@ function fotoNota(file){return new Promise((ok,err)=>{const img=new Image();img.
 };img.onerror=err;img.src=URL.createObjectURL(file);});}
 async function moveFoto(r,to){ if(!r.foto) return; try{const sn=await getDoc(fotoRef(r._tipo,r.id)); if(sn.exists()) await setDoc(fotoRef(to,r.id),{...sn.data(),by:me.uid});}catch(_){} }
 let pendingFoto=null;
-function setPendingFoto(f){ pendingFoto=f; if(f){ const u=URL.createObjectURL(f); $('fotoPrevImg').src=u; $('fotoPrev').classList.remove('hide'); } else { $('fotoPrev').classList.add('hide'); $('fotoPrevImg').removeAttribute('src'); } }
+function attachLabel(){ const t=$('attachTxt'); if(!t) return; t.textContent=pendingFoto?'📎 Trocar foto':(editing&&editing.foto?'📎 Trocar a foto salva':'📎 Anexar foto da nota'); }
+function setPendingFoto(f){ pendingFoto=f; setTimeout(attachLabel,0); if(f){ const u=URL.createObjectURL(f); $('fotoPrevImg').src=u; $('fotoPrev').classList.remove('hide'); } else { $('fotoPrev').classList.add('hide'); $('fotoPrevImg').removeAttribute('src'); } }
 
 $('save').onclick=async()=>{
   const amount=parseFloat($('amount').value);
@@ -751,18 +759,21 @@ $('save').onclick=async()=>{
   const wasEdit=!!editing;
   $('save').disabled=true; $('msg').textContent='Gravando…';
   try{
-    if(pendingFoto&&!wasEdit){
+    let fotoErro='';
+    const old=wasEdit?editing:null, moved=old&&old._tipo&&old._tipo!==row.scope&&['eu','casal','rb'].includes(old._tipo);
+    if(pendingFoto){
       try{ const data=await fotoNota(pendingFoto);
-        setDoc(fotoRef(row.scope,row.id),{data,by:me.uid,createdAt:row.createdAt}).catch(e=>{$('msg').textContent='Gasto salvo, mas a foto falhou: '+(e.code||e.message);});
+        setDoc(fotoRef(row.scope,row.id),{data,by:me.uid,createdAt:row.createdAt}).catch(e=>{alert('O gasto foi salvo, mas a foto não: '+(e.code||e.message));});
         row.foto=true;
-      }catch(_){ /* sem foto, segue o lançamento */ }
-    }
+      }catch(e){ fotoErro=' (a foto não pôde ser salva)'; if(old&&old.foto) row.foto=true; }
+    } else if(moved&&old.foto){ await moveFoto(old,row.scope); }
+    if(moved){ deleteDoc(refOf({...old,scope:old._tipo})).catch(()=>{}); if(old.foto) deleteDoc(fotoRef(old._tipo,old.id)).catch(()=>{}); }
     // com cache local, a gravação aparece na hora e sincroniza quando houver internet
     saveRow(row).catch(e=>{$('msg').textContent='Erro ao sincronizar: '+(e.code||e.message);});
-    $('msg').textContent=wasEdit?'Alterado ✓':'Lançado ✓'; endEdit();
+    $('msg').textContent=(wasEdit?'Alterado ✓':'Lançado ✓')+fotoErro; endEdit();
     ['amount','store','desc'].forEach(i=>$(i).value='');pendingItems=[];$('nec').value='essencial';
     $('ocr').textContent='';$('ocrText').classList.add('hide');$('photo').value='';setPendingFoto(null);
-    setTimeout(()=>{$('formWrap').classList.add('hide');$('msg').textContent='';},900);
+    setTimeout(()=>{$('formWrap').classList.add('hide');$('msg').textContent='';},fotoErro?2500:900);
   }catch(e){$('msg').textContent='Erro: '+(e.code||e.message);}
   $('save').disabled=false;
 };
@@ -781,7 +792,7 @@ function openEdit(r){
   $('ocr').textContent=''; $('ocrText').classList.add('hide'); $('rawWrap').classList.add('hide');
   $('save').textContent='Salvar alterações'; $('msg').textContent='';
   ['dayModal'].forEach(id=>$(id).classList.add('hide'));
-  showForm('✏️ Editar gasto'); setTimeout(()=>$('amount').focus(),150);
+  showForm('✏️ Editar gasto'); attachLabel(); setTimeout(()=>$('amount').focus(),150);
 }
 $('amount').addEventListener('input',()=>$('amount').classList.remove('check'));
 
@@ -942,6 +953,7 @@ async function readSimple(file){
     $('rawTxt').textContent=res.data.text||'(nada lido)'; $('rawWrap').classList.remove('hide');
   }catch(_){ $('ocr').textContent='Não consegui ler a foto. Preencha à mão.'; }
 }
+$('photoAttach').onchange=e=>{ const f=e.target.files[0]; if(f) setPendingFoto(f); e.target.value=''; };
 $('photo').onchange=async e=>{
   const f=e.target.files[0]; if(!f) return;
   showForm('Confira a nota'); setPendingFoto(f); pendingItems=[]; $('rawWrap').classList.add('hide'); $('rawWrap').open=false;
@@ -1105,10 +1117,10 @@ function renderHist(){
        <div class="mut">${esc(r.category)} · ${esc(splitNec(r).map(x=>x[0]).join(' / '))}</div>
        <div class="mut">${esc(r.date)} · ${tipo}</div></div>
      <b class="hamt">${esc(fmt(r.amount,r.currency))}</b>
-     ${r.foto&&r._tipo==='casal'&&!mine?`<div class="hacts"><button class="ghost" data-foto="${esc(r.id)}" data-t="${r._tipo}">🧾 Ver nota</button></div>`:''}
+     ${r.foto&&(r._tipo==='casal'||r._tipo==='parc')&&!mine?`<div class="hacts"><button class="ghost" data-foto="${esc(r.id)}" data-t="${r._tipo}">🧾 Ver nota</button></div>`:''}
      ${mine?`<div class="hacts">${r.foto?`<button class="ghost" data-foto="${esc(r.id)}" data-t="${r._tipo}">🧾 Ver nota</button>`:''}${r._tipo==='casal'?`<button class="ghost" data-move="${esc(r.id)}">🔒 Só meu</button>`:''}<button class="ghost" data-edit="${esc(r.id)}" data-t="${r._tipo}">✏️ Editar</button><button class="ghost" data-del="${esc(r.id)}" data-t="${r._tipo}">🗑 Apagar</button></div>`:''}</div>`;
   }).join('')+'</div>';
-  const find=(id,t)=>[...all(),...rbRows].find(x=>x.id===id&&(!t||x._tipo===t));
+  const find=(id,t)=>[...all(),...rbRows,...parcRows].find(x=>x.id===id&&(!t||x._tipo===t));
   const arm=b=>{if(b.dataset.armed)return true;b.dataset.armed=1;b.textContent='confirmar?';setTimeout(()=>{delete b.dataset.armed;},4000);return false;};
   $('histOut').querySelectorAll('[data-foto]').forEach(b=>b.onclick=()=>{const r=find(b.dataset.foto,b.dataset.t); if(r) openFoto(r);});
   $('histOut').querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{const r=find(b.dataset.edit,b.dataset.t); if(r) openEdit(r);});
@@ -1142,10 +1154,10 @@ function renderDay(){
     const items=(r.items&&r.items.length)?'<div class="items">'+r.items.map(i=>`<div class="${i.necessity==='supérfluo'?'sup':''}"><span>${i.necessity==='supérfluo'?'◇':'◆'} ${esc(i.name)}</span><span>${esc(fmt(i.amount,r.currency))}</span></div>`).join('')+'</div>':'';
     return `<div class="dcard"><div class="top"><b>${esc(r.store)}<span class="pill ${r._tipo==='eu'?'eu':(r._tipo==='parc'?'parc':'')}">${r._tipo==='casal'?'👫 casal':(r._tipo==='parc'?'👁 de '+esc(partnerName()):(r._tipo==='rb'?'💼 RB':'🔒 só meu'))}</span></b><span class="amt">${esc(fmt(r.amount,r.currency))}</span></div>
       <div class="meta">${esc(r.category||'')} · ${esc(splitNec(r).map(x=>x[0]).join(' / '))}${hora?' · '+esc(hora):''}<br>${esc(who)}${r.desc?' · '+esc(r.desc):''}</div>${items}
-      ${r.foto&&r._tipo==='casal'&&!mine?`<div class="acts"><button class="ghost" data-dfoto="${esc(r.id)}" data-t="${r._tipo}">🧾 Ver nota</button></div>`:''}
+      ${r.foto&&(r._tipo==='casal'||r._tipo==='parc')&&!mine?`<div class="acts"><button class="ghost" data-dfoto="${esc(r.id)}" data-t="${r._tipo}">🧾 Ver nota</button></div>`:''}
       ${mine?`<div class="acts">${r.foto?`<button class="ghost" data-dfoto="${esc(r.id)}" data-t="${r._tipo}">🧾 Ver nota</button>`:''}${r._tipo==='casal'?`<button class="ghost" data-dmove="${esc(r.id)}">🔒 Só meu</button>`:''}<button class="ghost" data-dedit="${esc(r.id)}" data-t="${r._tipo}">✏️ Editar</button><button class="ghost" data-ddel="${esc(r.id)}" data-t="${r._tipo}">🗑 Apagar</button></div>`:''}</div>`;
   }).join('');
-  const find=(id,t)=>[...all(),...rbRows].find(x=>x.id===id&&(!t||x._tipo===t));
+  const find=(id,t)=>[...all(),...rbRows,...parcRows].find(x=>x.id===id&&(!t||x._tipo===t));
   const arm=b=>{if(b.dataset.armed)return true;b.dataset.armed=1;b.textContent='confirmar?';setTimeout(()=>{delete b.dataset.armed;},4000);return false;};
   $('dayList').querySelectorAll('[data-dfoto]').forEach(b=>b.onclick=()=>{const r=find(b.dataset.dfoto,b.dataset.t); if(r) openFoto(r);});
   $('dayList').querySelectorAll('[data-dedit]').forEach(b=>b.onclick=()=>{const r=find(b.dataset.dedit,b.dataset.t); if(r) openEdit(r);});
@@ -1160,7 +1172,8 @@ async function openFoto(r){
   $('fotoWrap').classList.remove('zoom'); $('fotoMsg').textContent='Carregando foto…'; $('fotoMsg').classList.remove('hide');
   $('fotoModal').classList.remove('hide');
   try{
-    const sn=await getDoc(fotoRef(r._tipo,r.id));
+    let sn=await getDoc(fotoRef(r._tipo,r.id));
+    if(!sn.exists()&&r._tipo==='rb') sn=await getDoc(doc(db,'users',me.uid,'fotos',r.id)); // fotos antigas da RB
     if(!sn.exists()){ $('fotoMsg').textContent='Foto não encontrada (pode ainda estar sincronizando).'; return; }
     const d=sn.data().data; $('fotoImg').src=d; $('fotoImg').classList.remove('hide'); $('fotoMsg').classList.add('hide');
     $('fotoDl').href=d; $('fotoDl').download=('nota '+(r.store||'')+' '+(r.date||'')).trim().replace(/[^A-Za-z0-9À-ú\- ]+/g,'').replace(/\s+/g,'-')+'.jpg'; $('fotoDl').classList.remove('hide');
@@ -1486,11 +1499,16 @@ function openFromUrl(){ const v=new URLSearchParams(location.search).get('v'); i
 /* ---------- voltar (botões + gesto de voltar do celular) ---------- */
 $('formBack').onclick=$('formBack2').onclick=()=>{ $('formWrap').classList.add('hide'); endEdit(); };
 const LAYERS=['formWrap','camModal','dayModal','shareModal','setModal','fotoModal'];
-const layerObs=new MutationObserver(ms=>ms.forEach(m=>{
-  const el=m.target, open=!el.classList.contains('hide');
-  if(open&&el.dataset.hist!=='1'){ el.dataset.hist='1'; history.pushState({ui:el.id},''); }
-  else if(!open&&el.dataset.hist==='1'){ el.dataset.hist=''; if(history.state&&history.state.ui===el.id) history.back(); }
-}));
+const layerObs=new MutationObserver(ms=>{
+  const seen=new Set(), opens=[], closes=[];
+  ms.forEach(m=>{ const el=m.target; if(seen.has(el)) return; seen.add(el); const open=!el.classList.contains('hide');
+    if(open&&el.dataset.hist!=='1') opens.push(el); else if(!open&&el.dataset.hist==='1') closes.push(el); });
+  // uma janela fecha e outra abre ao mesmo tempo (ex.: Editar no dia): troca o passo do histórico em vez de voltar
+  while(opens.length&&closes.length){ const c=closes.pop(), o=opens.shift(); c.dataset.hist=''; o.dataset.hist='1';
+    if(history.state&&history.state.ui===c.id) history.replaceState({ui:o.id},''); else history.pushState({ui:o.id},''); }
+  opens.forEach(el=>{ el.dataset.hist='1'; history.pushState({ui:el.id},''); });
+  closes.forEach(el=>{ el.dataset.hist=''; if(history.state&&history.state.ui===el.id) history.back(); });
+});
 LAYERS.forEach(id=>layerObs.observe($(id),{attributes:true,attributeFilter:['class']}));
 window.addEventListener('popstate',()=>{
   const open=LAYERS.filter(id=>$(id).dataset.hist==='1'&&!$(id).classList.contains('hide'));

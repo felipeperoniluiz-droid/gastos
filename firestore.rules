@@ -45,6 +45,13 @@ service cloud.firestore {
       allow write: if doCasal() && request.auth.uid == uid;
     }
 
+    // Fotos das notas "Só meu": o cônjuge vê se o dono ligou o compartilhamento (as da RB ficam em rbfotos, privadas)
+    match /users/{uid}/fotos/{id} {
+      allow read: if doCasal() && (request.auth.uid == uid ||
+        get(/databases/$(database)/documents/profiles/$(uid)).data.get('shareWithPartner', false) == true);
+      allow write: if doCasal() && request.auth.uid == uid;
+    }
+
     // Contas fixas pessoais ("Só minha"): só o dono vê e mexe
     match /users/{uid}/fixos/{id} {
       allow read, write: if doCasal() && request.auth.uid == uid;
