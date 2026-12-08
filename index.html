@@ -563,6 +563,9 @@ body.light .hrow{border-bottom-color:#e2e8e1}
 .dcard .items div{display:flex;justify-content:space-between;gap:8px;padding:2px 0}
 .dcard .items .sup{color:#f5c060}
 .dcard .acts{display:flex;gap:6px;justify-content:flex-end;margin-top:10px}
+/* botões dos lançamentos: nunca transbordam — quebram em linhas de 2 */
+.dcard .acts,.hacts{display:flex!important;flex-wrap:wrap;gap:8px;justify-content:stretch}
+.dcard .acts button,.hacts button{flex:1 1 calc(50% - 8px);min-width:0;justify-content:center;text-align:center;overflow:hidden;text-overflow:ellipsis}
 .dcard .acts button{padding:5px 10px;font-size:12px}
 .pill{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid #2b3a31;color:#a9d9b4;margin-left:6px}
 .pill.eu{border-color:rgba(232,173,53,.45);color:#f5c060}
@@ -1103,7 +1106,7 @@ function renderHist(){
        <div class="mut">${esc(r.date)} · ${tipo}</div></div>
      <b class="hamt">${esc(fmt(r.amount,r.currency))}</b>
      ${r.foto&&r._tipo==='casal'&&!mine?`<div class="hacts"><button class="ghost" data-foto="${esc(r.id)}" data-t="${r._tipo}">🧾 Ver nota</button></div>`:''}
-     ${mine?`<div class="hacts">${r.foto?`<button class="ghost" data-foto="${esc(r.id)}" data-t="${r._tipo}">🧾 Ver nota</button>`:''}${r._tipo==='casal'?`<button class="ghost" data-move="${esc(r.id)}">🔒 Passar p/ só meu</button>`:''}<button class="ghost" data-edit="${esc(r.id)}" data-t="${r._tipo}">✏️ Editar</button><button class="ghost" data-del="${esc(r.id)}" data-t="${r._tipo}">🗑 Apagar</button></div>`:''}</div>`;
+     ${mine?`<div class="hacts">${r.foto?`<button class="ghost" data-foto="${esc(r.id)}" data-t="${r._tipo}">🧾 Ver nota</button>`:''}${r._tipo==='casal'?`<button class="ghost" data-move="${esc(r.id)}">🔒 Só meu</button>`:''}<button class="ghost" data-edit="${esc(r.id)}" data-t="${r._tipo}">✏️ Editar</button><button class="ghost" data-del="${esc(r.id)}" data-t="${r._tipo}">🗑 Apagar</button></div>`:''}</div>`;
   }).join('')+'</div>';
   const find=(id,t)=>[...all(),...rbRows].find(x=>x.id===id&&(!t||x._tipo===t));
   const arm=b=>{if(b.dataset.armed)return true;b.dataset.armed=1;b.textContent='confirmar?';setTimeout(()=>{delete b.dataset.armed;},4000);return false;};
@@ -1140,7 +1143,7 @@ function renderDay(){
     return `<div class="dcard"><div class="top"><b>${esc(r.store)}<span class="pill ${r._tipo==='eu'?'eu':(r._tipo==='parc'?'parc':'')}">${r._tipo==='casal'?'👫 casal':(r._tipo==='parc'?'👁 de '+esc(partnerName()):(r._tipo==='rb'?'💼 RB':'🔒 só meu'))}</span></b><span class="amt">${esc(fmt(r.amount,r.currency))}</span></div>
       <div class="meta">${esc(r.category||'')} · ${esc(splitNec(r).map(x=>x[0]).join(' / '))}${hora?' · '+esc(hora):''}<br>${esc(who)}${r.desc?' · '+esc(r.desc):''}</div>${items}
       ${r.foto&&r._tipo==='casal'&&!mine?`<div class="acts"><button class="ghost" data-dfoto="${esc(r.id)}" data-t="${r._tipo}">🧾 Ver nota</button></div>`:''}
-      ${mine?`<div class="acts">${r.foto?`<button class="ghost" data-dfoto="${esc(r.id)}" data-t="${r._tipo}">🧾 Ver nota</button>`:''}${r._tipo==='casal'?`<button class="ghost" data-dmove="${esc(r.id)}">🔒 Passar p/ só meu</button>`:''}<button class="ghost" data-dedit="${esc(r.id)}" data-t="${r._tipo}">✏️ Editar</button><button class="ghost" data-ddel="${esc(r.id)}" data-t="${r._tipo}">🗑 Apagar</button></div>`:''}</div>`;
+      ${mine?`<div class="acts">${r.foto?`<button class="ghost" data-dfoto="${esc(r.id)}" data-t="${r._tipo}">🧾 Ver nota</button>`:''}${r._tipo==='casal'?`<button class="ghost" data-dmove="${esc(r.id)}">🔒 Só meu</button>`:''}<button class="ghost" data-dedit="${esc(r.id)}" data-t="${r._tipo}">✏️ Editar</button><button class="ghost" data-ddel="${esc(r.id)}" data-t="${r._tipo}">🗑 Apagar</button></div>`:''}</div>`;
   }).join('');
   const find=(id,t)=>[...all(),...rbRows].find(x=>x.id===id&&(!t||x._tipo===t));
   const arm=b=>{if(b.dataset.armed)return true;b.dataset.armed=1;b.textContent='confirmar?';setTimeout(()=>{delete b.dataset.armed;},4000);return false;};
