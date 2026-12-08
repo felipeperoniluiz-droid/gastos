@@ -141,6 +141,39 @@ nav button.on{background:linear-gradient(180deg,#ffc65c,#f0a020 60%,#c97d0a);col
 .cal-cell.today .d{color:#1a1100}.cal-cell.today .s{color:#2a1c00}
 .cal-cell.blank{visibility:hidden}
 </style>
+<div id="rbNav" class="rbnav hide">
+ <div class="space-head"><span class="ic"><img src="icons/rb-icon.png" class="rbi" alt=""></span><div>RB Beauty &amp; Aesthetics<small>Despesas da clínica · só você vê</small></div></div>
+ <div class="seg seg3" id="rbSeg">
+  <button type="button" data-rv="home" class="on">📒 Lançamentos<small>anel e calendário</small></button>
+  <button type="button" data-rv="mes">📊 Gastos do mês<small>resumo da clínica</small></button>
+  <button type="button" data-rv="fix">⌂ Fixos<small>contas da RB</small></button>
+ </div>
+</div>
+
+<section id="rbMes" class="hide">
+ <div class="card"><label>Mês</label><input type="month" id="rbMonth"></div>
+ <div class="card"><button id="rbShareBtn" style="width:100%;padding:14px;font-size:16px">📤 Compartilhar resumo da RB</button></div>
+ <div id="rbMonthOut"></div>
+</section>
+
+<section id="rbFix" class="hide">
+ <div class="card">
+  <div class="mut" style="margin-bottom:10px">Contas fixas da clínica (aluguel da sala, software, contador…). Só você vê. Separadas dos seus fixos pessoais e do casal.</div>
+  <div class="fx-tot" id="rbFxTot"></div>
+ </div>
+ <div class="card" id="rbFxList"></div>
+ <div class="card">
+  <div class="mut" style="margin-bottom:8px">Nova conta fixa da RB</div>
+  <div class="grid">
+   <div><label>Conta</label><input id="rbFxName" placeholder="ex.: Aluguel da sala, Fresha"></div>
+   <div><label>Valor mensal</label><input id="rbFxAmount" type="number" step="0.01" inputmode="decimal" placeholder="ex.: 600"></div>
+   <div><label>Moeda</label><select id="rbFxCur" class="cursel"></select></div>
+   <div><label>Dia do vencimento</label><input id="rbFxDay" type="number" min="1" max="31" inputmode="numeric" placeholder="ex.: 5"></div>
+  </div>
+  <div style="margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button id="rbFxSave">Adicionar conta fixa da RB</button><span id="rbFxMsg" class="mut"></span></div>
+ </div>
+</section>
+
 <section id="inicio">
  <div class="space-head" id="spaceHead"></div>
  <div class="card gauge" id="gauge">
@@ -429,6 +462,10 @@ nav button{font-size:13px;gap:5px;padding:10px 4px}
 .cal-cell .fx{display:block;font-size:10px;color:#f5c060;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cal-cell.today .fx{color:#3a2a00}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+.seg.seg3{grid-template-columns:repeat(3,1fr);gap:6px}
+.seg.seg3 button{font-size:13px;padding:10px 4px;line-height:1.2;text-align:center}
+.seg.seg3 button small{font-size:10px}
+.rbnav{margin:0 0 4px}
 .seg button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 8px;font-size:16px;background:linear-gradient(180deg,#141a1d,#0d1114);color:#cfeed6;border:1px solid #26312b;box-shadow:0 4px 0 #050706}
 .seg button small{font-size:11px;font-weight:500;color:#8f9a93}
 .seg button.on{background:linear-gradient(180deg,#ffe08a,#e8ad35 55%,#b07a12);color:#1a1200;border-color:#ffe08a;box-shadow:0 4px 0 #6e4b08,0 0 14px rgba(232,173,53,.45)}
@@ -592,7 +629,7 @@ const fb=initializeApp(window.FIREBASE_CONFIG);
 const auth=getAuth(fb);
 const db=initializeFirestore(fb,{localCache:persistentLocalCache()});
 
-let me=null, casalRows=[], meusRows=[], rbRows=[], space='eu', orcEu={}, orcRb={}, fixosRows=[], fxCasal=[], fxMeus=[], parcRows=[], profiles={}, orc={}, pendingItems=[], unsubs=[], parcUnsub=null;
+let me=null, casalRows=[], meusRows=[], rbRows=[], space='eu', orcEu={}, orcRb={}, fixosRows=[], fxCasal=[], fxMeus=[], fxRb=[], rbView='home', parcRows=[], profiles={}, orc={}, pendingItems=[], unsubs=[], parcUnsub=null;
 
 /* ---------- login ---------- */
 let creating=false;
@@ -633,7 +670,7 @@ onAuthStateChanged(auth,u=>{
   $('login').classList.toggle('hide',!!u);
   $('app').classList.toggle('hide',!u);
   if(!u) return;
-  $('date').value=today(); $('month').value=today().slice(0,7);
+  $('date').value=today(); $('month').value=today().slice(0,7); $('rbMonth').value=today().slice(0,7);
   const fail=e=>{ $('gFoot').innerHTML='<span style="color:var(--warn)">Sem acesso aos dados: '+esc(e.code||e.message)+'</span>'; };
   unsubs.push(onSnapshot(collection(db,'casal'),s=>{casalRows=s.docs.map(d=>({...d.data(),id:d.id,_tipo:'casal'}));renderAll();},fail));
   unsubs.push(onSnapshot(collection(db,'users',u.uid,'gastos'),s=>{meusRows=s.docs.map(d=>({...d.data(),id:d.id,_tipo:'eu'}));renderAll();},fail));
@@ -646,7 +683,8 @@ onAuthStateChanged(auth,u=>{
   $('mainNav').querySelector('.rbtab').classList.toggle('hide',!isRB()); document.querySelector('#histSrc .rbsrc').classList.toggle('hide',!isRB());
   if(isRB()){
     unsubs.push(onSnapshot(collection(db,'users',u.uid,'rb'),s=>{rbRows=s.docs.map(d=>({...d.data(),id:d.id,_tipo:'rb'}));renderAll();},()=>{}));
-    unsubs.push(onSnapshot(doc(db,'users',u.uid,'config','orc-rb-'+today().slice(0,7)),s=>{orcRb=s.exists()?s.data():{};renderGauge();},()=>{}));
+    unsubs.push(onSnapshot(doc(db,'users',u.uid,'config','orc-rb-'+today().slice(0,7)),s=>{orcRb=s.exists()?s.data():{};renderGauge();renderRbMonth();},()=>{}));
+    unsubs.push(onSnapshot(collection(db,'users',u.uid,'rbfixos'),s=>{fxRb=s.docs.map(d=>({...d.data(),id:d.id,_tipo:'rb'}));renderRbFix();renderRbMonth();renderCal();renderDay();},()=>{}));
   }
   setSpace('eu');
 });
@@ -654,8 +692,9 @@ onAuthStateChanged(auth,u=>{
 /* ---------- abas ---------- */
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
   const tab=b.dataset.tab, isSpace=['eu','casal','rb','parc'].includes(tab);
-  ['inicio','mes','hist','fixos'].forEach(t=>$(t).classList.toggle('hide',t!==(isSpace?'inicio':tab)));
+  ['inicio','mes','hist','fixos','rbMes','rbFix'].forEach(t=>$(t).classList.toggle('hide',t!==(isSpace?'inicio':tab)));
   if(isSpace) setSpace(tab);
+  $('rbNav').classList.toggle('hide',tab!=='rb'); if(tab==='rb') setRbView('home');
   document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
   window.scrollTo({top:0,behavior:'smooth'});
   ['formWrap','dayModal','shareModal','setModal','camModal'].forEach(id=>$(id).classList.add('hide'));
@@ -901,7 +940,7 @@ $('orcSave').onclick=async()=>{
 
 /* ---------- render ---------- */
 const all=()=>[...casalRows,...meusRows];
-function renderAll(){renderGauge();renderCal();renderMonth();renderHist();renderFixos();renderDay();}
+function renderAll(){renderGauge();renderCal();renderMonth();renderHist();renderFixos();renderDay();renderRbMonth();}
 const GC=2*Math.PI*80;
 function renderGauge(){
   if(!me) return;
@@ -953,6 +992,7 @@ function setSpace(s){
   space=s; calSel=null;
   const [ic,t,sub]=SPACES[s];
   $('spaceHead').innerHTML=`<span class="ic">${ic}</span><div>${esc(t)}<small>${esc(sub)}</small></div>`;
+  $('spaceHead').classList.toggle('hide',s==='rb');
   document.querySelectorAll('#mainNav button').forEach(x=>x.classList.toggle('on',x.dataset.tab===s));
   renderGauge(); renderCal();
 }
@@ -985,7 +1025,7 @@ function renderCal(){
   for(let i=0;i<start;i++) h+='<div class="cal-cell blank"></div>';
   for(let d=1;d<=days;d++){
     const l=by[d]||[], iso=key+'-'+String(d).padStart(2,'0');
-    const fx=(space==='casal'?fxCasal:space==='eu'?fxMeus:[]).filter(f=>+f.day===d||(+f.day>days&&d===days)).map(f=>'<span class="fx">⌂ '+esc(f.name)+'</span>').join('');
+    const fx=(space==='casal'?fxCasal:space==='eu'?fxMeus:space==='rb'?fxRb:[]).filter(f=>+f.day===d||(+f.day>days&&d===days)).map(f=>'<span class="fx">⌂ '+esc(f.name)+'</span>').join('');
     h+=`<div class="cal-cell ${l.length?'has':''} ${iso===td?'today':''} ${calSel===d?'sel':''}" data-d="${d}"><div class="d">${d}</div>${fx}${l.slice(0,2).map(r=>'<span class="s">'+esc(r.store)+'</span>').join('')}${l.length>2?'<span class="s">+'+(l.length-2)+'</span>':''}</div>`;
   }
   $('calGrid').innerHTML=h;
@@ -1070,7 +1110,7 @@ function renderDay(){
   const t=d.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});
   $('dayTitle').textContent=t.charAt(0).toUpperCase()+t.slice(1);
   const rows=rowsOf(space).filter(r=>r.date===dayOpen).sort((a,b)=>String(a.createdAt).localeCompare(String(b.createdAt)));
-  const fx=(space==='casal'?fxCasal:space==='eu'?fxMeus:[]).filter(f=>+f.day===+dayOpen.slice(8,10));
+  const fx=(space==='casal'?fxCasal:space==='eu'?fxMeus:space==='rb'?fxRb:[]).filter(f=>+f.day===+dayOpen.slice(8,10));
   const curs=[...new Set(rows.map(r=>r.currency))];
   $('dayTot').innerHTML=curs.map(cur=>'<span class="chip">Total do dia <b>'+esc(fmt(rows.filter(r=>r.currency===cur).reduce((s,r)=>s+(+r.amount||0),0),cur))+'</b></span>').join('')
     +fx.map(f=>'<span class="chip">⌂ '+esc(f.name)+' <b>'+esc(fmt(f.amount,f.currency))+'</b></span>').join('');
@@ -1250,6 +1290,86 @@ $('fxSave').onclick=async()=>{
   const f={id:uid(),name,amount,currency:$('fxCur').value,day,by:me.uid,paidMonths:[],createdAt:new Date().toISOString()};
   setDoc(mine?doc(db,'users',me.uid,'fixos',f.id):doc(db,'fixos',f.id),f).catch(e=>{$('fxMsg').textContent='Erro: '+(e.code||e.message);});
   $('fxMsg').textContent=(mine?'Conta só sua adicionada ✓':'Conta do casal adicionada ✓');['fxAmount','fxDay','fxName'].forEach(i=>$(i).value='');
+};
+
+/* ---------- janela da RB: lançamentos / gastos do mês / fixos ---------- */
+function setRbView(v){
+  rbView=v;
+  $('inicio').classList.toggle('hide',v!=='home'); $('rbMes').classList.toggle('hide',v!=='mes'); $('rbFix').classList.toggle('hide',v!=='fix');
+  document.querySelectorAll('#rbSeg button').forEach(b=>b.classList.toggle('on',b.dataset.rv===v));
+  if(v==='mes') renderRbMonth(); if(v==='fix') renderRbFix();
+}
+document.querySelectorAll('#rbSeg button').forEach(b=>b.onclick=()=>{ setRbView(b.dataset.rv); window.scrollTo({top:0,behavior:'smooth'}); });
+$('rbMonth').onchange=renderRbMonth;
+function rbMonthData(m){
+  const rows=rbRows.filter(r=>String(r.date||'').startsWith(m));
+  const curs=[...new Set([...rows.map(r=>r.currency),...fxRb.map(f=>f.currency)])].filter(Boolean);
+  return {rows,curs};
+}
+function renderRbMonth(){
+  if(!me||!isRB()||!$('rbMonth').value) return;
+  const m=$('rbMonth').value, {rows,curs}=rbMonthData(m), cur0=today().slice(0,7);
+  if(!curs.length){ $('rbMonthOut').innerHTML='<div class="card mut">Nenhum gasto da RB neste mês.</div>'; return; }
+  const sum=a=>a.reduce((s,x)=>s+(+x.amount||0),0);
+  $('rbMonthOut').innerHTML=curs.map(cur=>{
+    const rs=rows.filter(r=>r.currency===cur), fs=fxRb.filter(f=>f.currency===cur);
+    const tl=sum(rs), tf=sum(fs), tfp=sum(fs.filter(f=>(f.paidMonths||[]).includes(m)));
+    const acc=f=>{const o={};rs.forEach(r=>f(r).forEach(([k,v])=>o[k]=(o[k]||0)+v));return o;};
+    const meta=Number(orcRb[cur])||0;
+    const metaL=(meta>0&&m===cur0)?`<div class="row"><span>Meta de lançamentos</span><b>${esc(fmt(meta,cur))}</b></div><div class="mut" style="padding:6px 0">${tl<=meta?'✅ Faltam '+esc(fmt(meta-tl,cur)):'⚠️ Passou '+esc(fmt(tl-meta,cur))} da meta</div>`:'';
+    return `<div class="card"><div class="mut">${esc(cur)} · ${rs.length} lançamento${rs.length===1?'':'s'}</div>
+      <div class="row"><span>📒 Lançados no mês</span><b>${esc(fmt(tl,cur))}</b></div>
+      <div class="row"><span>⌂ Contas fixas</span><b>${esc(fmt(tf,cur))}</b></div>
+      <div class="row"><span style="padding-left:14px" class="mut">pagas / a pagar</span><span class="mut">${esc(fmt(tfp,cur))} / ${esc(fmt(tf-tfp,cur))}</span></div>
+      <div class="row"><span>Total da clínica no mês</span><b style="color:var(--acc)">${esc(fmt(tl+tf,cur))}</b></div>${metaL}</div>`
+      +(rs.length?block('Por categoria',acc(r=>[[r.category||'Outros',+r.amount||0]]),cur)
+      +block('Por fornecedor / local',acc(r=>[[r.store||'(sem loja)',+r.amount||0]]),cur)
+      +block('Por necessidade',acc(splitNec),cur)
+      +block('Por data',acc(r=>[[r.date,+r.amount||0]]),cur,true):'')
+      +(fs.length?block('Contas fixas',(()=>{const o={};fs.forEach(f=>o[f.name+((f.paidMonths||[]).includes(m)?' ✓':'')]=(o[f.name]||0)+(+f.amount||0));return o;})(),cur):'');
+  }).join('');
+}
+$('rbShareBtn').onclick=async()=>{
+  const m=$('rbMonth').value, {rows,curs}=rbMonthData(m), sum=a=>a.reduce((s,x)=>s+(+x.amount||0),0);
+  const [y,mm]=m.split('-'); const nome=new Date(+y,+mm-1,1).toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+  const L=['*RB Beauty & Aesthetics — '+nome+'*',''];
+  curs.forEach(cur=>{const F=v=>fmt(v,cur), rs=rows.filter(r=>r.currency===cur), fs=fxRb.filter(f=>f.currency===cur);
+    L.push('Lançados: '+F(sum(rs))); L.push('Contas fixas: '+F(sum(fs))); L.push('*Total: '+F(sum(rs)+sum(fs))+'*');
+    const cat={}; rs.forEach(r=>cat[r.category||'Outros']=(cat[r.category||'Outros']||0)+(+r.amount||0));
+    if(Object.keys(cat).length){L.push('');L.push('*Por categoria*');Object.entries(cat).sort((a,b)=>b[1]-a[1]).forEach(([k,v])=>L.push('• '+k+': '+F(v)));}
+    if(fs.length){L.push('');L.push('*Contas fixas*');fs.forEach(f=>L.push('• '+f.name+': '+F(f.amount)+((f.paidMonths||[]).includes(m)?' ✓ pago':' (vence dia '+f.day+')')));}
+    L.push('');});
+  L.push('_Enviado pelo app Gastos do Mês_'); const txt=L.join('\n');
+  if(navigator.share){ try{ await navigator.share({title:'Gastos da RB',text:txt}); return; }catch(e){ if(e&&e.name==='AbortError') return; } }
+  $('sharePrev').textContent=txt; $('shareWa').href='https://wa.me/?text='+encodeURIComponent(txt); $('shareModal').classList.remove('hide');
+};
+const rbFxRef=f=>doc(db,'users',me.uid,'rbfixos',f.id);
+function renderRbFix(){
+  if(!me||!isRB()) return;
+  const m=today().slice(0,7), td=+today().slice(8,10), curs=[...new Set(fxRb.map(f=>f.currency))], sum=a=>a.reduce((s,f)=>s+(+f.amount||0),0);
+  $('rbFxTot').innerHTML=curs.length?curs.map(cur=>{const rs=fxRb.filter(f=>f.currency===cur), tot=sum(rs), paid=sum(rs.filter(f=>(f.paidMonths||[]).includes(m)));
+    return `<div><span class="mut">Total fixo</span><b>${esc(fmt(tot,cur))}</b></div><div><span class="mut">Pago</span><b>${esc(fmt(paid,cur))}</b></div><div><span class="mut">A pagar</span><b>${esc(fmt(tot-paid,cur))}</b></div>`;}).join(''):'<div class="mut">Nenhuma conta fixa da RB ainda. Adicione abaixo.</div>';
+  const rows=[...fxRb].sort((a,b)=>(a.day||0)-(b.day||0));
+  $('rbFxList').innerHTML=rows.length?rows.map(f=>{const p=(f.paidMonths||[]).includes(m);
+    const tag=p?'<span class="tag ok">pago</span>':(+f.day<td?'<span class="tag late">atrasado</span>':'<span class="tag due">vence dia '+esc(f.day)+'</span>');
+    return `<div class="hrow"><div class="hinfo"><div class="hname">${esc(f.name)} ${tag}</div><div class="mut">todo dia ${esc(f.day)}</div></div>
+      <b class="hamt">${esc(fmt(f.amount,f.currency))}</b>
+      <div class="hacts"><button class="ghost" data-rbpay="${esc(f.id)}">${p?'↩ Desmarcar':'✓ Marcar pago'}</button><button class="ghost" data-rbdel="${esc(f.id)}">🗑 Apagar</button></div></div>`;}).join(''):'<div class="mut">Nada por aqui.</div>';
+  const find=id=>fxRb.find(x=>x.id===id), clean=f=>{const c={...f};delete c._tipo;return c;};
+  const arm=b=>{if(b.dataset.armed)return true;b.dataset.armed=1;b.textContent='confirmar?';setTimeout(()=>{delete b.dataset.armed;},4000);return false;};
+  $('rbFxList').querySelectorAll('[data-rbpay]').forEach(b=>b.onclick=async()=>{const f=find(b.dataset.rbpay);if(!f)return;const st=new Set(f.paidMonths||[]);st.has(m)?st.delete(m):st.add(m);
+    try{await setDoc(rbFxRef(f),{...clean(f),paidMonths:[...st]});}catch(e){b.textContent='erro';}});
+  $('rbFxList').querySelectorAll('[data-rbdel]').forEach(b=>b.onclick=async()=>{if(!arm(b))return;const f=find(b.dataset.rbdel);if(!f)return;
+    try{await deleteDoc(rbFxRef(f));}catch(e){b.textContent='erro';}});
+}
+$('rbFxSave').onclick=()=>{
+  const name=$('rbFxName').value.trim(), amount=parseFloat($('rbFxAmount').value), day=parseInt($('rbFxDay').value,10);
+  if(!name){$('rbFxMsg').textContent='Dê um nome à conta.';return;}
+  if(!(amount>0)){$('rbFxMsg').textContent='Informe o valor mensal.';return;}
+  if(!(day>=1&&day<=31)){$('rbFxMsg').textContent='Dia entre 1 e 31.';return;}
+  const f={id:uid(),name,amount,currency:$('rbFxCur').value,day,by:me.uid,paidMonths:[],createdAt:new Date().toISOString()};
+  setDoc(rbFxRef(f),f).catch(e=>{$('rbFxMsg').textContent='Erro: '+(e.code||e.message);});
+  $('rbFxMsg').textContent='Conta da RB adicionada ✓'; ['rbFxAmount','rbFxDay','rbFxName'].forEach(i=>$(i).value='');
 };
 
 /* ---------- voltar (botões + gesto de voltar do celular) ---------- */
