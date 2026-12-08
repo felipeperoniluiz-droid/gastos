@@ -102,7 +102,7 @@ nav button.on{background:linear-gradient(180deg,#ffc65c,#f0a020 60%,#c97d0a);col
 <nav id="mainNav">
  <button data-tab="eu" class="on"><i>👤</i>Eu</button>
  <button data-tab="casal"><i>👫</i>Casal</button>
- <button data-tab="rb" class="hide rbtab"><i>💼</i>RB</button>
+ <button data-tab="rb" class="hide rbtab"><i><img src="icons/rb-icon.png" class="rbi" alt=""></i>RB</button>
  <button data-tab="parc" class="hide parctab"><i>👁</i><span id="parcTabName">Cônjuge</span></button>
  <button data-tab="mes"><i>📊</i>Mês</button>
  <button data-tab="hist"><i>☰</i>Histórico</button>
@@ -479,9 +479,11 @@ body.readonly #inicio .orc,body.readonly #launchCard{display:none!important}
 body.light .hsrc button{background:#fff;color:#1f5a34;border-color:rgba(31,158,72,.45);box-shadow:0 3px 0 #c9d3ca}
 body.light .hsrc button.on{background:linear-gradient(180deg,#ffe08a,#e8ad35 55%,#b07a12);color:#1a1200}
 .space-hist{width:100%;margin-top:4px}
-.space-head.rb{flex-direction:column;justify-content:center;text-align:center;gap:4px;margin-bottom:12px}
-.rb-logo{width:62%;max-width:260px;height:auto;filter:drop-shadow(0 4px 10px rgba(0,0,0,.6)) drop-shadow(0 0 14px rgba(232,173,53,.25))}
-body.light .rb-logo{filter:drop-shadow(0 2px 6px rgba(120,80,0,.25))}
+img.rbi{width:1.35em;height:1.35em;vertical-align:middle;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
+#mainNav button i img.rbi{width:24px;height:24px}
+#mainNav button.on img.rbi{filter:brightness(.38) saturate(1.4)}
+.space-head .ic img.rbi{width:34px;height:34px}
+body.light img.rbi{filter:drop-shadow(0 1px 2px rgba(120,80,0,.3))}
 .space-head{display:flex;align-items:center;gap:10px;margin:0 2px 10px;font-size:18px;font-weight:700;color:#ffe08a}
 .space-head small{display:block;font-size:12px;font-weight:500;color:var(--mut)}
 .space-head .ic{font-size:26px}
@@ -942,7 +944,7 @@ const ME_CATS=['Mercado','Restaurante','Delivery','Transporte','Casa','Saúde','
 function isRB(){ return !!(me&&String(me.email||'').toLowerCase()==='renatabecker13@gmail.com'); }
 function rowsOf(s){ return s==='casal'?casalRows:s==='rb'?rbRows:s==='parc'?parcRows:meusRows; }
 function curBudgetObj(){ return space==='casal'?orc:space==='rb'?orcRb:space==='parc'?{}:orcEu; }
-const SPACES={parc:['👁','Gastos do cônjuge','Somente leitura · compartilhado por ele(a)'],eu:['👤','Meus gastos','Só você vê'],casal:['👫','Gastos do casal','Os dois veem e lançam'],rb:['💼','RB Beauty & Aesthetics','Despesas da clínica · só você vê']};
+const SPACES={parc:['👁','Gastos do cônjuge','Somente leitura · compartilhado por ele(a)'],eu:['👤','Meus gastos','Só você vê'],casal:['👫','Gastos do casal','Os dois veem e lançam'],rb:['<img src="icons/rb-icon.png" class="rbi" alt="">','RB Beauty & Aesthetics','Despesas da clínica · só você vê']};
 function setSpace(s){
   if(s==='rb'&&!isRB()) s='eu';
   if(s==='parc'&&!partnerShares()) s='eu';
@@ -950,10 +952,7 @@ function setSpace(s){
   document.body.classList.toggle('readonly',s==='parc');
   space=s; calSel=null;
   const [ic,t,sub]=SPACES[s];
-  $('spaceHead').classList.toggle('rb',s==='rb');
-  $('spaceHead').innerHTML=s==='rb'
-    ? `<img src="icons/rb-logo.png" class="rb-logo" alt="RB Beauty & Aesthetics"><small>Despesas da clínica · só você vê</small>`
-    : `<span class="ic">${ic}</span><div>${esc(t)}<small>${esc(sub)}</small></div>`;
+  $('spaceHead').innerHTML=`<span class="ic">${ic}</span><div>${esc(t)}<small>${esc(sub)}</small></div>`;
   document.querySelectorAll('#mainNav button').forEach(x=>x.classList.toggle('on',x.dataset.tab===s));
   renderGauge(); renderCal();
 }
