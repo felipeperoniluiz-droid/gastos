@@ -325,6 +325,12 @@ nav button.on{background:linear-gradient(180deg,#ffc65c,#f0a020 60%,#c97d0a);col
    <div id="partnerInfo" class="partner"></div>
   </div>
 
+  <div class="set-sec">
+   <h3>🔔 Notificações no celular</h3>
+   <div class="mut" id="pushStatus" style="margin-bottom:10px">Receba na tela do celular o aviso das contas fixas no dia do vencimento, às 9h.</div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" id="pushOn">🔔 Ativar notificações</button><button type="button" class="ghost hide" id="pushTest">Enviar teste</button></div>
+  </div>
+
   <div id="setMsg" class="mut" style="min-height:18px"></div>
   </div>
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">
@@ -684,7 +690,7 @@ onAuthStateChanged(auth,u=>{
   const fail=e=>{ $('gFoot').innerHTML='<span style="color:var(--warn)">Sem acesso aos dados: '+esc(e.code||e.message)+'</span>'; };
   unsubs.push(onSnapshot(collection(db,'casal'),s=>{casalRows=s.docs.map(d=>({...d.data(),id:d.id,_tipo:'casal'}));renderAll();},fail));
   unsubs.push(onSnapshot(collection(db,'users',u.uid,'gastos'),s=>{meusRows=s.docs.map(d=>({...d.data(),id:d.id,_tipo:'eu'}));renderAll();},fail));
-  const mergeFx=()=>{fixosRows=[...fxCasal,...fxMeus];renderFixos();renderCal();renderDay();};
+  const mergeFx=()=>{fixosRows=[...fxCasal,...fxMeus];renderFixos();renderCal();renderDay();syncPush();};
   unsubs.push(onSnapshot(collection(db,'fixos'),s=>{fxCasal=s.docs.map(d=>({...d.data(),id:d.id,_tipo:'casal'}));mergeFx();},()=>{}));
   unsubs.push(onSnapshot(collection(db,'users',u.uid,'fixos'),s=>{fxMeus=s.docs.map(d=>({...d.data(),id:d.id,_tipo:'eu'}));mergeFx();},()=>{}));
   unsubs.push(onSnapshot(collection(db,'profiles'),s=>{profiles={};s.docs.forEach(d=>profiles[d.id]=d.data());onProfiles();},()=>{}));
@@ -694,9 +700,10 @@ onAuthStateChanged(auth,u=>{
   if(isRB()){
     unsubs.push(onSnapshot(collection(db,'users',u.uid,'rb'),s=>{rbRows=s.docs.map(d=>({...d.data(),id:d.id,_tipo:'rb'}));renderAll();},()=>{}));
     unsubs.push(onSnapshot(doc(db,'users',u.uid,'config','orc-rb-'+today().slice(0,7)),s=>{orcRb=s.exists()?s.data():{};renderGauge();renderRbMonth();},()=>{}));
-    unsubs.push(onSnapshot(collection(db,'users',u.uid,'rbfixos'),s=>{fxRb=s.docs.map(d=>({...d.data(),id:d.id,_tipo:'rb'}));renderRbFix();renderRbAlert();renderRbMonth();renderCal();renderDay();},()=>{}));
+    unsubs.push(onSnapshot(collection(db,'users',u.uid,'rbfixos'),s=>{fxRb=s.docs.map(d=>({...d.data(),id:d.id,_tipo:'rb'}));renderRbFix();renderRbAlert();syncPush();renderRbMonth();renderCal();renderDay();},()=>{}));
   }
   setSpace('eu');
+  setTimeout(openFromUrl,300);
 });
 
 /* ---------- abas ---------- */
@@ -1199,7 +1206,7 @@ function openSettings(){
   $('pShare').checked=!!p.shareWithPartner; applyTheme(theme);
   const pu=partnerUid(), pp=profiles[pu];
   $('partnerInfo').innerHTML=pu?`<div class="row"><span>Cônjuge</span><b>${esc(pp.name||'—')}</b></div><div class="row"><span>Compartilha os individuais com você</span><b>${pp.shareWithPartner?'Sim':'Não'}</b></div>`:'<span class="mut">Seu cônjuge ainda não salvou o perfil dele no app.</span>';
-  $('setMsg').textContent=''; $('setModal').classList.remove('hide');
+  $('setMsg').textContent=''; $('setModal').classList.remove('hide'); pushUI();
 }
 $('gearBtn').onclick=openSettings;
 $('setClose').onclick=()=>$('setModal').classList.add('hide');
@@ -1422,6 +1429,56 @@ $('rbFxSave').onclick=()=>{
   setDoc(rbFxRef(f),f).catch(e=>{$('rbFxMsg').textContent='Erro: '+(e.code||e.message);});
   $('rbFxMsg').textContent='Conta da RB adicionada ✓'; ['rbFxAmount','rbFxDay','rbFxName'].forEach(i=>$(i).value='');
 };
+
+/* ---------- notificações no celular (Web Push via Cloudflare) ---------- */
+const PUSH=(window.PUSH_ENDPOINT||'').replace(/\/$/,'');
+const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const isStandalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const pushOk=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const pushOnLS=()=>{try{return localStorage.getItem('pushOn')==='1';}catch(_){return false;}};
+function pushBills(){ const m=a=>(f=>({id:f.id,name:f.name,amount:f.amount,currency:f.currency,freq:f.freq||'mensal',wday:f.wday,day:f.day,paidWeeks:f.paidWeeks||[],paidMonths:f.paidMonths||[],area:a}));
+  return [...fxRb.map(m('rb')),...fxMeus.map(m('eu')),...fxCasal.map(m('casal'))]; }
+async function pushPost(path,body){ const r=await fetch(PUSH+path,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+await me.getIdToken()},body:JSON.stringify(body||{})}); const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error||('erro '+r.status)); return j; }
+function pushUI(msg){
+  const st=$('pushStatus'); if(!st) return;
+  let t=msg||'';
+  if(!t){ if(!PUSH) t='Notificações ainda não configuradas.';
+    else if(isIOS&&!isStandalone()) t='📲 No iPhone, abra o app pelo ícone na tela de início (Compartilhar → Adicionar à Tela de Início) para ativar as notificações.';
+    else if(!pushOk()) t='Este navegador não aceita notificações.';
+    else if(Notification.permission==='denied') t='As notificações estão bloqueadas. Libere em Ajustes → Notificações → Gastos do Mês.';
+    else if(Notification.permission==='granted'&&pushOnLS()) t='✅ Ativadas neste celular. Você recebe o aviso das contas fixas às 9h do dia do vencimento.';
+    else t='Receba na tela do celular o aviso das contas fixas no dia do vencimento, às 9h.'; }
+  st.textContent=t;
+  const on=pushOnLS()&&pushOk()&&Notification.permission==='granted';
+  $('pushOn').textContent=on?'🔄 Reativar':'🔔 Ativar notificações'; $('pushTest').classList.toggle('hide',!on);
+}
+$('pushOn').onclick=async()=>{
+  if(!PUSH||!me) return pushUI();
+  if(isIOS&&!isStandalone()) return pushUI();
+  if(!pushOk()) return pushUI();
+  pushUI('Pedindo permissão…');
+  try{
+    const perm=await Notification.requestPermission();
+    if(perm!=='granted') return pushUI('Permissão negada. Para ativar depois: Ajustes → Notificações → Gastos do Mês.');
+    const reg=await navigator.serviceWorker.ready;
+    const {key}=await fetch(PUSH+'/vapid').then(r=>r.json());
+    const k=Uint8Array.from(atob(key.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-key.length%4)%4)),c=>c.charCodeAt(0));
+    let sub=await reg.pushManager.getSubscription();
+    if(sub&&sub.options&&sub.options.applicationServerKey&&btoa(String.fromCharCode(...new Uint8Array(sub.options.applicationServerKey)))!==btoa(String.fromCharCode(...k))){ await sub.unsubscribe(); sub=null; }
+    if(!sub) sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:k});
+    await pushPost('/register',{sub:sub.toJSON(),bills:pushBills()});
+    try{localStorage.setItem('pushOn','1');}catch(_){}
+    pushUI('✅ Notificações ativadas! Toque em "Enviar teste" para conferir.');
+  }catch(e){ pushUI('Não consegui ativar: '+(e.message||e)); }
+};
+$('pushTest').onclick=async()=>{ try{ const r=await pushPost('/test'); pushUI(r.sent?'Teste enviado ✓ — deve aparecer em alguns segundos.':'Nenhum celular inscrito. Toque em Reativar.'); }catch(e){ pushUI('Falhou: '+(e.message||e)); } };
+let pushT=null;
+function syncPush(){ if(!PUSH||!me||!pushOnLS()) return; clearTimeout(pushT); pushT=setTimeout(()=>pushPost('/sync',{bills:pushBills()}).catch(()=>{}),2500); }
+// aberto pela notificação: ?v=rbfix / ?v=fixos
+function openFromUrl(){ const v=new URLSearchParams(location.search).get('v'); if(!v) return;
+  history.replaceState(history.state,'',location.pathname);
+  if(v==='rbfix'&&isRB()){ document.querySelector('#mainNav [data-tab=rb]').click(); setRbView('fix'); }
+  else if(v==='fixos'){ document.querySelector('#mainNav [data-tab=fixos]').click(); } }
 
 /* ---------- voltar (botões + gesto de voltar do celular) ---------- */
 $('formBack').onclick=$('formBack2').onclick=()=>{ $('formWrap').classList.add('hide'); endEdit(); };

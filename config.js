@@ -10,3 +10,6 @@ window.FIREBASE_CONFIG = {
 // Leitura da nota com IA (Cloudflare Worker). Vazio = usa a leitura simples (QR + OCR).
 window.AI_ENDPOINT = "";
 window.AI_SECRET = "";
+
+// Notificações no celular (Cloudflare Worker gastos-push). Sem segredo: o servidor confere o login do Firebase.
+window.PUSH_ENDPOINT = "https://gastos-push.felipeperoniluiz.workers.dev";
