@@ -7,6 +7,7 @@
 // Precisa de um KV ligado com o nome KV. As chaves VAPID são criadas sozinhas no 1º uso.
 
 const PROJECT = 'gastos-do-mes-3dcb1';
+const ALLOWED = ['felipeperoniluiz@gmail.com', 'renatabecker13@gmail.com']; // só o casal usa o servidor
 const ORIGINS = ['https://felipeperoniluiz-droid.github.io'];
 const HOUR = 9, TZ = 'Europe/Dublin';
 const WD = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
@@ -47,6 +48,7 @@ async function firebaseUid(req) {
   const head = JSON.parse(new TextDecoder().decode(ub64(h))), body = JSON.parse(new TextDecoder().decode(ub64(p)));
   const now = Math.floor(Date.now() / 1000);
   if (body.aud !== PROJECT || body.iss !== 'https://securetoken.google.com/' + PROJECT || body.exp < now || !body.sub) throw new Error('token inválido');
+  if (!ALLOWED.includes(String(body.email || '').toLowerCase())) throw new Error('usuário não autorizado');
   const jwks = await (await fetch('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com', { cf: { cacheTtl: 3600 } })).json();
   const jwk = (jwks.keys || []).find(k => k.kid === head.kid);
   if (!jwk) throw new Error('chave desconhecida');
@@ -154,6 +156,13 @@ export default {
     const url = new URL(req.url);
     try {
       if (url.pathname === '/vapid') return cors(req, json({ key: (await vapid(env)).pub }));
+      if (url.pathname === '/rate') { // cotação para euros (reserva, caso o navegador não alcance o serviço direto)
+        const from = (url.searchParams.get('from') || '').replace(/[^A-Za-z]/g, '').slice(0, 3).toLowerCase();
+        const date = (url.searchParams.get('date') || '').replace(/[^0-9-]/g, '').slice(0, 10);
+        if (!from) return cors(req, json({ error: 'moeda' }, 400));
+        const r = await fetch(`https://api.frankfurter.dev/v2/rate/${from}/eur${date ? '?date=' + date : ''}`, { cf: { cacheTtl: 86400 } });
+        return cors(req, new Response(await r.text(), { status: r.status, headers: { 'Content-Type': 'application/json' } }));
+      }
       if (req.method !== 'POST') return cors(req, json({ ok: true, app: 'gastos-push' }));
       const uid = await firebaseUid(req);
       const data = await req.json().catch(() => ({}));
@@ -175,6 +184,32 @@ export default {
         u.subs = u.subs.filter(x => x.endpoint !== (data.endpoint || ''));
         await env.KV.put(k, JSON.stringify(u));
         return cors(req, json({ ok: true }));
+      }
+      if (url.pathname === '/budget') { // alerta de orçamento: 80% e 100%
+        const space = ['eu', 'casal', 'rb'].includes(data.space) ? data.space : 'eu', level = +data.level === 100 ? 100 : 80;
+        const month = String(data.month || '').slice(0, 7), cur = String(data.cur || 'EUR').slice(0, 3), spent = +data.spent || 0, budget = +data.budget || 0;
+        if (!/^\d{4}-\d{2}$/.test(month) || !(budget > 0)) return cors(req, json({ error: 'dados' }, 400));
+        const dk = 'al:' + (space === 'casal' ? 'casal' : uid + ':' + space) + ':' + month + ':' + cur + ':' + level;
+        if (await env.KV.get(dk)) return cors(req, json({ ok: true, dup: true }));
+        await env.KV.put(dk, '1', { expirationTtl: 45 * 86400 });
+        const nome = { eu: 'pessoal', casal: 'do casal', rb: 'da RB' }[space];
+        const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+        const mesNome = MESES[+month.slice(5) - 1];
+        const msg = level === 100
+          ? { title: '🚨 Orçamento ' + nome + ' estourado', body: fmt(spent, cur) + ' de ' + fmt(budget, cur) + ' em ' + mesNome + ' — passou ' + fmt(spent - budget, cur) + '.' }
+          : { title: '⚠️ Orçamento ' + nome + ': ' + Math.floor(spent / budget * 100) + '% usado', body: fmt(spent, cur) + ' de ' + fmt(budget, cur) + ' em ' + mesNome + ' — restam ' + fmt(budget - spent, cur) + '.' };
+        msg.url = space === 'rb' ? '?v=rb' : space === 'casal' ? '?v=casal' : '?v=eu'; msg.tag = 'orc-' + space + '-' + month;
+        let targets = [uid];
+        if (space === 'casal') targets = (await env.KV.list({ prefix: 'u:' })).keys.map(k => k.name.slice(2));
+        let sent = 0; for (const t of targets) sent += (await pushUser(env, t, msg)).sent;
+        return cors(req, json({ ok: true, sent }));
+      }
+      if (url.pathname === '/backup') { // cópia semanal dos dados (sem fotos); guarda ~9 semanas
+        const body = JSON.stringify(data);
+        if (body.length > 20 * 1024 * 1024) return cors(req, json({ error: 'backup grande demais' }, 413));
+        const day = new Date().toISOString().slice(0, 10);
+        await env.KV.put('bk:' + uid + ':' + day, body, { expirationTtl: 63 * 86400 });
+        return cors(req, json({ ok: true, day, bytes: body.length }));
       }
       if (url.pathname === '/test') {
         const r = await pushUser(env, uid, { title: '🔔 Notificações ativadas', body: 'Você vai receber aqui o aviso das contas fixas no dia do vencimento, às 9h.', url: '?v=rbfix', tag: 'teste' });
