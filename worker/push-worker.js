@@ -117,9 +117,12 @@ function dublinNow() {
   return { iso, hour: +p.hour, wday: new Date(iso + 'T12:00:00Z').getUTCDay(), day: +p.day, days: new Date(+p.year, +p.month, 0).getDate() };
 }
 function fmt(v, cur) { try { return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: cur || 'EUR' }).format(v); } catch (_) { return v + ' ' + cur; } }
+function parcN(b, iso) { const [y, mo] = b.start.split('-').map(Number); return ((+iso.slice(0, 4) - y) * 12 + (+iso.slice(5, 7) - mo) + 1) + '/' + b.n; }
 function dueToday(bills, n) {
   const m = n.iso.slice(0, 7);
-  return (bills || []).filter(b => b.freq === 'semanal'
+  const inParc = b => { if (b.freq !== 'parcelado') return true; const [y, mo] = String(b.start || '').split('-').map(Number); if (!y) return false;
+    const idx = (+m.slice(0, 4) - y) * 12 + (+m.slice(5) - mo); return idx >= 0 && idx < (+b.n || 0); };
+  return (bills || []).filter(inParc).filter(b => b.freq === 'semanal'
     ? +b.wday === n.wday && !(b.paidWeeks || []).includes(n.iso)
     : (+b.day === n.day || (+b.day > n.days && n.day === n.days)) && !(b.paidMonths || []).includes(m));
 }
@@ -135,7 +138,7 @@ async function runDaily(env, force) {
     if (!due.length) continue;
     const area = b => b.area === 'rb' ? 'RB · ' : b.area === 'casal' ? 'Casal · ' : '';
     const msg = due.length === 1
-      ? { title: '🔔 ' + area(due[0]) + due[0].name + ' vence hoje', body: fmt(due[0].amount, due[0].currency) + (due[0].freq === 'semanal' ? ' · toda ' + WD[+due[0].wday] : '') + ' — toque para marcar como pago', url: due[0].area === 'rb' ? '?v=rbfix' : '?v=fixos' }
+      ? { title: '🔔 ' + area(due[0]) + due[0].name + ' vence hoje', body: fmt(due[0].amount, due[0].currency) + (due[0].freq === 'semanal' ? ' · toda ' + WD[+due[0].wday] : due[0].freq === 'parcelado' ? ' · parcela ' + parcN(due[0], n.iso) : '') + ' — toque para marcar como pago', url: due[0].area === 'rb' ? '?v=rbfix' : '?v=fixos' }
       : { title: '🔔 ' + due.length + ' contas vencem hoje', body: due.map(b => area(b) + b.name + ' ' + fmt(b.amount, b.currency)).join(' · '), url: due.some(b => b.area === 'rb') ? '?v=rbfix' : '?v=fixos' };
     msg.tag = 'fixos-' + n.iso;
     out.push({ uid: k.name, ...(await pushUser(env, k.name.slice(2), msg)) });
@@ -146,7 +149,8 @@ async function runDaily(env, force) {
 
 const cleanBills = a => (Array.isArray(a) ? a : []).slice(0, 60).map(b => ({
   id: String(b.id || '').slice(0, 40), name: String(b.name || '').slice(0, 60), amount: +b.amount || 0, currency: String(b.currency || 'EUR').slice(0, 3),
-  freq: b.freq === 'semanal' ? 'semanal' : 'mensal', wday: +b.wday || 0, day: +b.day || 1, area: ['rb', 'casal', 'eu'].includes(b.area) ? b.area : 'eu',
+  freq: ['semanal', 'parcelado'].includes(b.freq) ? b.freq : 'mensal', wday: +b.wday || 0, day: +b.day || 1,
+  start: String(b.start || '').slice(0, 7), n: Math.min(240, +b.n || 0), area: ['rb', 'casal', 'eu'].includes(b.area) ? b.area : 'eu',
   paidWeeks: (b.paidWeeks || []).slice(-60).map(String), paidMonths: (b.paidMonths || []).slice(-24).map(String),
 }));
 
