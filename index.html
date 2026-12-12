@@ -175,11 +175,21 @@ nav button.on{background:linear-gradient(180deg,#ffc65c,#f0a020 60%,#c97d0a);col
   <div class="mut" style="margin-bottom:8px">Nova conta fixa da RB</div>
   <div class="grid">
    <div><label>Conta</label><input id="rbFxName" placeholder="ex.: Aluguel da sala, Fresha"></div>
-   <div><label>Frequência</label><select id="rbFxFreq"><option value="mensal">Mensal</option><option value="semanal">Semanal</option></select></div>
-   <div><label id="rbFxAmtLbl">Valor mensal</label><input id="rbFxAmount" type="number" step="0.01" inputmode="decimal" placeholder="ex.: 600"></div>
+   <div><label>Frequência</label><select id="rbFxFreq"><option value="mensal">Mensal</option><option value="semanal">Semanal</option><option value="parcelado">Parcelado</option></select></div>
+   <div id="rbFxAmtBox"><label id="rbFxAmtLbl">Valor mensal</label><input id="rbFxAmount" type="number" step="0.01" inputmode="decimal" placeholder="ex.: 600"></div>
    <div><label>Moeda</label><select id="rbFxCur" class="cursel"></select></div>
    <div id="rbFxDayBox"><label>Dia do vencimento</label><input id="rbFxDay" type="number" min="1" max="31" inputmode="numeric" placeholder="ex.: 5"></div>
    <div id="rbFxWdBox" class="hide"><label>Dia da semana</label><select id="rbFxWd"><option value="1">Segunda</option><option value="2">Terça</option><option value="3">Quarta</option><option value="4">Quinta</option><option value="5" selected>Sexta</option><option value="6">Sábado</option><option value="0">Domingo</option></select></div>
+  </div>
+  <div id="rbFxPBox" class="parc-box hide">
+   <div class="grid">
+    <div><label>Valor total do produto</label><input id="rbFxPTotal" type="number" step="0.01" inputmode="decimal" placeholder="ex.: 1200"></div>
+    <div><label>Nº de parcelas</label><input id="rbFxPN" type="number" min="2" max="120" inputmode="numeric" placeholder="ex.: 12"></div>
+    <div><label>Valor da parcela</label><input id="rbFxPParc" type="number" step="0.01" inputmode="decimal" placeholder="calculado"></div>
+    <div><label>Mês da 1ª parcela</label><input id="rbFxPStart" type="month"></div>
+    <div><label>Parcelas já pagas</label><input id="rbFxPPaid" type="number" min="0" inputmode="numeric" value="0"></div>
+   </div>
+   <div id="rbFxPInfo" class="mut" style="font-size:12px;margin-top:8px"></div>
   </div>
   <div style="margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button id="rbFxSave">Adicionar conta fixa da RB</button><span id="rbFxMsg" class="mut"></span></div>
  </div>
@@ -285,6 +295,13 @@ nav button.on{background:linear-gradient(180deg,#ffc65c,#f0a020 60%,#c97d0a);col
    <a id="shareWa" class="wa" target="_blank" rel="noopener">WhatsApp</a>
    <button type="button" class="ghost" id="shareCopy">Copiar texto</button>
   </div>
+ </div>
+</div>
+
+<div id="parcModal" class="modal hide" role="dialog" aria-modal="true" aria-labelledby="parcTitle">
+ <div class="modal-box">
+  <div class="day-head"><button type="button" class="ghost back" id="parcClose" aria-label="Voltar">← Voltar</button><h2 id="parcTitle">Parcelamento</h2></div>
+  <div id="parcBody"></div>
  </div>
 </div>
 
@@ -403,10 +420,21 @@ nav button.on{background:linear-gradient(180deg,#ffc65c,#f0a020 60%,#c97d0a);col
   </div>
   <input type="hidden" id="fxScope" value="casal">
   <div class="grid">
-   <div><label>Conta</label><input id="fxName" placeholder="ex.: Aluguel, Academia"></div>
-   <div><label>Valor mensal</label><input id="fxAmount" type="number" step="0.01" inputmode="decimal" placeholder="ex.: 1800"></div>
+   <div><label>Conta</label><input id="fxName" placeholder="ex.: Aluguel, Academia, iPhone"></div>
+   <div><label>Tipo</label><select id="fxFreq"><option value="mensal">Mensal (repete sempre)</option><option value="parcelado">Parcelado (compra em parcelas)</option></select></div>
+   <div id="fxAmtBox"><label>Valor mensal</label><input id="fxAmount" type="number" step="0.01" inputmode="decimal" placeholder="ex.: 1800"></div>
    <div><label>Moeda</label><select id="fxCur" class="cursel"></select></div>
    <div><label>Dia do vencimento</label><input id="fxDay" type="number" min="1" max="31" inputmode="numeric" placeholder="ex.: 1"></div>
+  </div>
+  <div id="fxPBox" class="parc-box hide">
+   <div class="grid">
+    <div><label>Valor total do produto</label><input id="fxPTotal" type="number" step="0.01" inputmode="decimal" placeholder="ex.: 1200"></div>
+    <div><label>Nº de parcelas</label><input id="fxPN" type="number" min="2" max="120" inputmode="numeric" placeholder="ex.: 12"></div>
+    <div><label>Valor da parcela</label><input id="fxPParc" type="number" step="0.01" inputmode="decimal" placeholder="calculado"></div>
+    <div><label>Mês da 1ª parcela</label><input id="fxPStart" type="month"></div>
+    <div><label>Parcelas já pagas</label><input id="fxPPaid" type="number" min="0" inputmode="numeric" value="0"></div>
+   </div>
+   <div id="fxPInfo" class="mut" style="font-size:12px;margin-top:8px"></div>
   </div>
   <div style="margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button id="fxSave">Adicionar conta fixa</button><span id="fxMsg" class="mut"></span></div>
  </div>
@@ -531,11 +559,24 @@ body.light .viz{--s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--s5:#ee7fac
 .seg button small{font-size:11px;font-weight:500;color:#8f9a93}
 .seg button.on{background:linear-gradient(180deg,#ffe08a,#e8ad35 55%,#b07a12);color:#1a1200;border-color:#ffe08a;box-shadow:0 4px 0 #6e4b08,0 0 14px rgba(232,173,53,.45)}
 .seg button.on small{color:#3a2a00}
+.parc-box{margin-top:12px;padding:12px;border-radius:12px;border:1px solid rgba(232,173,53,.35);background:rgba(232,173,53,.05)}
+.parc-sum{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.parc-sum>div{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:12px;padding:10px}
+.parc-sum span{display:block;font-size:12px;color:var(--mut)}
+.parc-sum b{font-size:17px}
+.parc-sum .big{grid-column:1/-1}
+.parc-bar{height:12px;border-radius:8px;background:rgba(255,255,255,.07);overflow:hidden;margin:6px 0 2px}
+.parc-bar i{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,#3fbf5f,#e8ad35)}
+.parc-list{max-height:38vh;overflow:auto;margin-top:10px;border-top:1px solid var(--line)}
+.parc-list .row{font-size:13px}
+.hinfo.clickable{cursor:pointer}
+.hinfo.clickable .hname::after{content:' ›';color:var(--gold)}
 .eur-box{margin-top:12px;padding:12px;border-radius:12px;border:1px solid rgba(232,173,53,.35);background:rgba(232,173,53,.05)}
 .attach-btn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:12px;padding:11px;border-radius:12px;border:1px dashed rgba(232,173,53,.55);color:var(--gold);font-size:14px;cursor:pointer;box-sizing:border-box}
 .foto-prev{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:13px;color:var(--gold,#d4af37)}
 .foto-prev img{width:54px;height:72px;object-fit:cover;border-radius:8px;border:1px solid rgba(212,175,55,.5)}
 #fotoModal{z-index:60}
+#parcModal{z-index:55}
 .foto-box{max-width:560px;width:100%;text-align:left}
 .foto-wrap{max-height:70vh;overflow:auto;border-radius:12px;background:#111;text-align:center;-webkit-overflow-scrolling:touch}
 .foto-wrap img{width:100%;height:auto;display:block}
@@ -1338,16 +1379,75 @@ $('shareCopy').onclick=async()=>{ try{ await navigator.clipboard.writeText($('sh
 
 /* ---------- contas fixas ---------- */
 const fxRef=f=>f._tipo==='eu'?doc(db,'users',me.uid,'fixos',f.id):doc(db,'fixos',f.id);
+function parcRow(f,extra){
+  const I=parcInfo(f), m=today().slice(0,7), cur=f.currency;
+  const dueNow=I.next&&I.next<=m, late=I.next&&I.next<m;
+  const tag=I.done?'<span class="tag ok">quitado ✓</span>':late?'<span class="tag late">parcela atrasada</span>':I.next===m?(+f.day<+today().slice(8,10)?'<span class="tag late">atrasada</span>':'<span class="tag due">vence dia '+esc(f.day)+'</span>'):'<span class="tag ok">em dia</span>';
+  return `<div class="hrow"><div class="hinfo clickable" data-parcinfo="${esc(f.id)}" data-t="${f._tipo}"><div class="hname">💳 ${esc(f.name)} ${tag}</div>
+      <div class="mut">${I.paidN}/${I.n} parcelas · ${esc(fmt(I.parc,cur))}/mês${I.done?'':' · falta '+esc(fmt(I.falta,cur))}${extra||''}</div>
+      <div class="parc-bar" style="height:6px;margin-top:6px"><i style="width:${(I.paidN/Math.max(1,I.n)*100).toFixed(1)}%"></i></div></div>
+    <b class="hamt">${esc(fmt(I.parc,cur))}<small class="mut" style="display:block;font-size:11px;font-weight:500">${I.done?'quitado':'parcela'}</small></b>
+    <div class="hacts">${!I.done&&dueNow?`<button class="ghost" data-parcpay="${esc(f.id)}" data-t="${f._tipo}">✓ Pagar ${I.paidN+1}/${I.n}</button>`:''}${!I.done&&!dueNow?`<button class="ghost" data-parcpay="${esc(f.id)}" data-t="${f._tipo}">✓ Adiantar ${I.paidN+1}/${I.n}</button>`:''}${I.paidN?`<button class="ghost" data-parcundo="${esc(f.id)}" data-t="${f._tipo}">↩ Desfazer</button>`:''}<button class="ghost" data-parcinfo="${esc(f.id)}" data-t="${f._tipo}">📋 Detalhes</button><button class="ghost" data-fxdel="${esc(f.id)}" data-t="${f._tipo}" data-rbdel="${f._tipo==='rb'?esc(f.id):''}">🗑 Apagar</button></div></div>`;
+}
+let parcOpen=null;
+function parcModalRender(){
+  if(!parcOpen) return; const f=[...fixosRows,...fxRb].find(x=>x.id===parcOpen.id&&x._tipo===parcOpen.t); if(!f){ $('parcModal').classList.add('hide'); return; }
+  const I=parcInfo(f), cur=f.currency, F=v=>esc(fmt(v,cur)), paid=new Set(f.paidMonths||[]), m=today().slice(0,7);
+  const faltaMeses=I.rest;
+  $('parcTitle').textContent='💳 '+f.name;
+  $('parcBody').innerHTML=`
+    <div class="mut">${I.n} parcelas de ${F(I.parc)} · ${f._tipo==='rb'?'RB':f._tipo==='casal'?'👫 casal':'🔒 só minha'}</div>
+    <div class="parc-sum">
+      <div class="big"><span>Valor total do produto</span><b>${F(I.total)}</b>${I.juros>0.009?`<div class="mut" style="font-size:12px;margin-top:2px">Total a pagar com juros/encargos: ${F(I.custo)} (+${F(I.juros)})</div>`:''}</div>
+      <div><span>Já pago</span><b style="color:var(--green)">${F(I.pago)}</b><div class="mut" style="font-size:12px">${I.paidN} de ${I.n} parcelas</div></div>
+      <div><span>Falta pagar</span><b style="color:var(--gold)">${F(I.falta)}</b><div class="mut" style="font-size:12px">${I.rest} parcela${I.rest===1?'':'s'}</div></div>
+      <div class="big"><span>${I.done?'Quitado':'Término previsto'}</span><b>${I.done?'✅ Tudo pago':esc(mesAno(I.end))}</b>${I.done?'':`<div class="mut" style="font-size:12px">${faltaMeses===1?'falta 1 mês':'faltam '+faltaMeses+' meses'} · próxima: ${esc(mesAno(I.next))}, dia ${esc(f.day)}</div>`}</div>
+    </div>
+    <div class="parc-bar"><i style="width:${(I.paidN/Math.max(1,I.n)*100).toFixed(1)}%"></i></div>
+    <div class="mut" style="font-size:12px;text-align:right">${Math.round(I.paidN/Math.max(1,I.n)*100)}% pago</div>
+    <div class="parc-list">${I.ms.map((mm,i)=>`<div class="row"><span>${i+1}/${I.n} · ${esc(mesAno(mm))}</span><span>${F(I.parc)} ${paid.has(mm)?'<span class="tag ok">paga</span>':mm<m?'<span class="tag late">atrasada</span>':mm===m?'<span class="tag due">este mês</span>':'<span class="mut">a vencer</span>'}</span></div>`).join('')}</div>`;
+}
+function openParc(id,t){ parcOpen={id,t}; parcModalRender(); $('parcModal').classList.remove('hide'); }
+$('parcClose').onclick=()=>{ $('parcModal').classList.add('hide'); parcOpen=null; };
+$('parcModal').onclick=e=>{ if(e.target===$('parcModal')){ $('parcModal').classList.add('hide'); parcOpen=null; } };
+function parcRefOf(f){ return f._tipo==='rb'?doc(db,'users',me.uid,'rbfixos',f.id):f._tipo==='eu'?doc(db,'users',me.uid,'fixos',f.id):doc(db,'fixos',f.id); }
+function bindParc(box){
+  const find=(id,t)=>[...fixosRows,...fxRb].find(x=>x.id===id&&x._tipo===t), clean=f=>{const c={...f};delete c._tipo;return c;};
+  box.querySelectorAll('[data-parcinfo]').forEach(b=>b.onclick=()=>openParc(b.dataset.parcinfo,b.dataset.t));
+  box.querySelectorAll('[data-parcpay]').forEach(b=>b.onclick=async e=>{ e.stopPropagation(); const f=find(b.dataset.parcpay,b.dataset.t); if(!f) return; const I=parcInfo(f); if(!I.next) return;
+    try{ await setDoc(parcRefOf(f),{...clean(f),paidMonths:[...new Set([...(f.paidMonths||[]),I.next])]}); }catch(_){ b.textContent='erro'; } });
+  box.querySelectorAll('[data-parcundo]').forEach(b=>b.onclick=async e=>{ e.stopPropagation(); const f=find(b.dataset.parcundo,b.dataset.t); if(!f) return; const ms=parcMonths(f), p=(f.paidMonths||[]).filter(x=>ms.includes(x)).sort(); p.pop();
+    try{ await setDoc(parcRefOf(f),{...clean(f),paidMonths:p}); }catch(_){ b.textContent='erro'; } });
+}
+// formulário: calcula a parcela e mostra o resumo
+function parcForm(P,freqId,amtBoxId,dayBoxId){
+  const upd=()=>{ const on=$(freqId).value==='parcelado'; $(P+'PBox').classList.toggle('hide',!on); $(amtBoxId).classList.toggle('hide',on); if(dayBoxId) $(dayBoxId).classList.toggle('hide',on?false:$(freqId).value==='semanal');
+    if(on&&!$(P+'PStart').value) $(P+'PStart').value=today().slice(0,7);
+    const tot=parseFloat($(P+'PTotal').value), n=parseInt($(P+'PN').value,10), cur=$(P==='fx'?'fxCur':'rbFxCur').value;
+    if(tot>0&&n>1&&!$(P+'PParc').dataset.man) $(P+'PParc').value=(Math.round(tot/n*100)/100).toFixed(2);
+    const pa=parseFloat($(P+'PParc').value), done=parseInt($(P+'PPaid').value,10)||0, st=$(P+'PStart').value;
+    $(P+'PInfo').textContent=(pa>0&&n>1&&st)?`${n}× ${fmt(pa,cur)} = ${fmt(pa*n,cur)}${tot>0&&Math.abs(pa*n-tot)>0.05?' (produto '+fmt(tot,cur)+')':''} · última parcela em ${mesAno(addMonths(st,n-1))} · falta ${fmt(pa*(n-Math.min(done,n)),cur)}`:''; };
+  [P+'PTotal',P+'PN',P+'PPaid',P+'PStart'].forEach(i=>$(i).addEventListener('input',upd));
+  $(P+'PParc').addEventListener('input',()=>{ $(P+'PParc').dataset.man=$(P+'PParc').value?'1':''; upd(); });
+  $(freqId).addEventListener('change',upd); return upd;
+}
+function parcRead(P){
+  const total=parseFloat($(P+'PTotal').value), n=parseInt($(P+'PN').value,10), parc=parseFloat($(P+'PParc').value)||(total>0&&n>0?Math.round(total/n*100)/100:0), start=$(P+'PStart').value, done=Math.max(0,parseInt($(P+'PPaid').value,10)||0);
+  if(!(n>=2&&n<=120)) return {err:'Nº de parcelas entre 2 e 120.'}; if(!(parc>0)) return {err:'Informe o valor total ou o da parcela.'}; if(!/^\d{4}-\d{2}$/.test(start)) return {err:'Informe o mês da 1ª parcela.'};
+  if(done>n) return {err:'Parcelas pagas maior que o total.'};
+  return {freq:'parcelado',n,amount:parc,total:total>0?total:Math.round(parc*n*100)/100,start,paidMonths:Array.from({length:done},(_,i)=>addMonths(start,i))};
+}
+function parcReset(P){ [P+'PTotal',P+'PN',P+'PParc'].forEach(i=>{$(i).value='';}); $(P+'PParc').dataset.man=''; $(P+'PPaid').value='0'; $(P+'PInfo').textContent=''; }
 function renderFixos(){
   if(!me) return;
   const m=today().slice(0,7), td=+today().slice(8,10), curs=[...new Set(fixosRows.map(f=>f.currency))];
-  const sum=a=>a.reduce((s,f)=>s+(+f.amount||0),0);
-  $('fxTot').innerHTML=curs.length?curs.map(cur=>{const rs=fixosRows.filter(f=>f.currency===cur);const tot=sum(rs);const paid=sum(rs.filter(f=>(f.paidMonths||[]).includes(m)));
+  const sum=a=>a.reduce((s,f)=>s+fxMonthAmt(f,m),0);
+  $('fxTot').innerHTML=curs.length?curs.map(cur=>{const rs=fixosRows.filter(f=>f.currency===cur);const tot=sum(rs);const paid=rs.reduce((s,f)=>s+fxPaidAmt(f,m),0);
     const tc=sum(rs.filter(f=>f._tipo==='casal')), tm=sum(rs.filter(f=>f._tipo==='eu'));
     return `<div><span class="mut">Total fixo</span><b>${esc(fmt(tot,cur))}</b></div><div><span class="mut">Pago</span><b>${esc(fmt(paid,cur))}</b></div><div><span class="mut">A pagar</span><b>${esc(fmt(tot-paid,cur))}</b></div>
       <div class="fx-split"><span class="chip">👫 Casal <b>${esc(fmt(tc,cur))}</b></span><span class="chip">🔒 Só minhas <b>${esc(fmt(tm,cur))}</b></span></div>`;}).join(''):'<div class="mut">Nenhuma conta fixa ainda. Adicione abaixo.</div>';
-  const rows=[...fixosRows].sort((a,b)=>(a.day||0)-(b.day||0));
-  $('fxList').innerHTML=rows.length?rows.map(f=>{const p=(f.paidMonths||[]).includes(m);
+  const rows=[...fixosRows].sort((a,b)=>(isParc(a)&&parcInfo(a).done?1:0)-(isParc(b)&&parcInfo(b).done?1:0)||(a.day||0)-(b.day||0));
+  $('fxList').innerHTML=rows.length?rows.map(f=>{ if(isParc(f)) return parcRow(f,' · <span class="pill '+(f._tipo==='eu'?'eu':'')+'" style="margin:0">'+(f._tipo==='eu'?'🔒 só minha':'👫 casal')+'</span>'); const p=(f.paidMonths||[]).includes(m);
     const tag=p?'<span class="tag ok">pago</span>':(+f.day<td?'<span class="tag late">atrasado</span>':'<span class="tag due">vence dia '+esc(f.day)+'</span>');
     const canMove=f._tipo==='casal'&&f.by===me.uid;
     return `<div class="hrow"><div class="hinfo"><div class="hname">${esc(f.name)} ${tag}</div><div class="mut">todo dia ${esc(f.day)} · <span class="pill ${f._tipo==='eu'?'eu':''}" style="margin:0">${f._tipo==='eu'?'🔒 só minha':'👫 casal'}</span></div></div>
@@ -1356,6 +1456,7 @@ function renderFixos(){
   const find=(id,t)=>fixosRows.find(x=>x.id===id&&(!t||x._tipo===t));
   const clean=f=>{const c={...f};delete c._tipo;return c;};
   const arm=b=>{if(b.dataset.armed)return true;b.dataset.armed=1;b.textContent='confirmar?';setTimeout(()=>{delete b.dataset.armed;},4000);return false;};
+  bindParc($('fxList')); parcModalRender();
   $('fxList').querySelectorAll('[data-fxpay]').forEach(b=>b.onclick=async()=>{const f=find(b.dataset.fxpay,b.dataset.t);if(!f)return;const s=new Set(f.paidMonths||[]);s.has(m)?s.delete(m):s.add(m);
     try{await setDoc(fxRef(f),{...clean(f),paidMonths:[...s]});}catch(e){b.textContent='erro';}});
   $('fxList').querySelectorAll('[data-fxdel]').forEach(b=>b.onclick=async()=>{if(!arm(b))return;const f=find(b.dataset.fxdel,b.dataset.t);if(!f)return;
@@ -1365,15 +1466,18 @@ function renderFixos(){
 }
 function setFxScope(s){$('fxScope').value=s;document.querySelectorAll('#fxScopeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.s===s));}
 document.querySelectorAll('#fxScopeSeg button').forEach(b=>b.onclick=()=>setFxScope(b.dataset.s));
+const fxParcUpd=parcForm('fx','fxFreq','fxAmtBox',null);
 $('fxSave').onclick=async()=>{
-  const name=$('fxName').value.trim(), amount=parseFloat($('fxAmount').value), day=parseInt($('fxDay').value,10);
+  const name=$('fxName').value.trim(), day=parseInt($('fxDay').value,10), parc=$('fxFreq').value==='parcelado';
+  let amount=parseFloat($('fxAmount').value), extra={};
   if(!name){$('fxMsg').textContent='Dê um nome à conta.';return;}
-  if(!(amount>0)){$('fxMsg').textContent='Informe o valor mensal.';return;}
+  if(parc){ const r=parcRead('fx'); if(r.err){$('fxMsg').textContent=r.err;return;} extra=r; amount=r.amount; }
+  else if(!(amount>0)){$('fxMsg').textContent='Informe o valor mensal.';return;}
   if(!(day>=1&&day<=31)){$('fxMsg').textContent='Dia entre 1 e 31.';return;}
   const mine=$('fxScope').value==='eu';
-  const f={id:uid(),name,amount,currency:$('fxCur').value,day,by:me.uid,paidMonths:[],createdAt:new Date().toISOString()};
+  const f={id:uid(),name,amount,currency:$('fxCur').value,day,by:me.uid,paidMonths:[],createdAt:new Date().toISOString(),...extra};
   setDoc(mine?doc(db,'users',me.uid,'fixos',f.id):doc(db,'fixos',f.id),f).catch(e=>{$('fxMsg').textContent='Erro: '+(e.code||e.message);});
-  $('fxMsg').textContent=(mine?'Conta só sua adicionada ✓':'Conta do casal adicionada ✓');['fxAmount','fxDay','fxName'].forEach(i=>$(i).value='');
+  $('fxMsg').textContent=(parc?'Parcelamento adicionado ✓ — toque nele para ver os detalhes':(mine?'Conta só sua adicionada ✓':'Conta do casal adicionada ✓'));['fxAmount','fxDay','fxName'].forEach(i=>$(i).value=''); if(parc){ parcReset('fx'); $('fxFreq').value='mensal'; fxParcUpd(); }
 };
 
 /* ---------- comparativo mês a mês (últimos 6 meses) ---------- */
@@ -1426,7 +1530,7 @@ function renderCompRb(){
   let fora=0;
   rbRows.forEach(r=>{ const m=String(r.date||'').slice(0,7); if(!m) return; const v=rbEur(r); if(v===null){ fora++; return; } add(m,r.category||'Outros',v); });
   const end=$('rbMonth').value;
-  lastMonths(end,6).forEach(m=>fxRb.forEach(f=>{ if(f.currency!=='EUR') return; if(String(f.createdAt||'').slice(0,7)>m) return; const v=fxMonthAmt(f,m); if(v) add(m,'Contas fixas',v); }));
+  lastMonths(end,6).forEach(m=>fxRb.forEach(f=>{ if(f.currency!=='EUR') return; if(!isParc(f)&&String(f.createdAt||'').slice(0,7)>m) return; const v=fxMonthAmt(f,m); if(v) add(m,'Contas fixas',v); }));
   compChart('compRb','RB · últimos 6 meses',data,'EUR',end,(fora?fora+' lançamento(s) em outra moeda sem valor em euros ficaram de fora. ':'')+'Inclui as contas fixas da RB. Toque numa barra para ver o mês.');
 }
 /* ---------- conversão para euros (RB): cotação do dia da compra, Banco Central Europeu via Frankfurter (grátis) ---------- */
@@ -1472,7 +1576,7 @@ function loadLib(url,glob){ if(window[glob]) return Promise.resolve(window[glob]
 function expPeriod(){ const m=$('rbMonth').value||today().slice(0,7); if(expPer==='ano'){ const y=m.slice(0,4); return {key:y,label:'ano de '+y,months:Array.from({length:12},(_,i)=>y+'-'+String(i+1).padStart(2,'0')),test:d=>String(d||'').startsWith(y+'-')}; }
   const [y,mm]=m.split('-'); return {key:m,label:new Date(+y,+mm-1,1).toLocaleDateString('pt-BR',{month:'long',year:'numeric'}),months:[m],test:d=>String(d||'').startsWith(m)}; }
 function expRows(P){ return rbRows.filter(r=>P.test(r.date)).sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.createdAt).localeCompare(String(b.createdAt))); }
-function expFixos(P){ return fxRb.map(f=>{ const ms=P.months.filter(m=>String(f.createdAt||'').slice(0,7)<=m); const n=ms.reduce((a,m)=>a+fxDates(f,m).length,0), tot=ms.reduce((a,m)=>a+fxMonthAmt(f,m),0), pago=ms.reduce((a,m)=>a+fxPaidAmt(f,m),0); return {f,n,tot,pago}; }).filter(x=>x.n>0); }
+function expFixos(P){ return fxRb.map(f=>{ const ms=P.months.filter(m=>isParc(f)||String(f.createdAt||'').slice(0,7)<=m); const n=ms.reduce((a,m)=>a+fxDates(f,m).length,0), tot=ms.reduce((a,m)=>a+fxMonthAmt(f,m),0), pago=ms.reduce((a,m)=>a+fxPaidAmt(f,m),0); return {f,n,tot,pago}; }).filter(x=>x.n>0); }
 async function shareFile(blob,name,msg){
   const file=new File([blob],name,{type:blob.type});
   if(navigator.canShare&&navigator.canShare({files:[file]})){ try{ await navigator.share({files:[file],title:name}); $('expMsg').textContent=msg; return; }catch(e){ if(e&&e.name==='AbortError'){ $('expMsg').textContent='Cancelado.'; return; } } }
@@ -1545,14 +1649,27 @@ $('expPdf').onclick=async()=>{
 /* ---------- janela da RB: lançamentos / gastos do mês / fixos ---------- */
 const WD=['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
 const isoD=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const isParc=f=>f.freq==='parcelado';
+const addMonths=(ym,k)=>{ const [y,m]=ym.split('-').map(Number); const d=new Date(y,m-1+k,1); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); };
+function parcMonths(f){ const n=+f.n||0, st=f.start||String(f.createdAt||today()).slice(0,7); return Array.from({length:n},(_,i)=>addMonths(st,i)); }
+function parcInfo(f){
+  const ms=parcMonths(f), n=ms.length, paid=new Set(f.paidMonths||[]), paidN=ms.filter(m=>paid.has(m)).length, parc=+f.amount||0;
+  const custo=Math.round(parc*n*100)/100, total=+f.total>0?+f.total:custo;
+  const pago=Math.round(parc*paidN*100)/100, falta=Math.round((custo-pago)*100)/100;
+  const next=ms.find(m=>!paid.has(m))||null, end=ms[n-1]||null, rest=n-paidN;
+  return {ms,n,paidN,parc,custo,total,pago,falta,next,end,rest,done:rest<=0,juros:Math.round((custo-total)*100)/100};
+}
+const mesAno=m=>m?MES[+m.slice(5)-1]+'/'+m.slice(0,4):'';
 function fxDates(f,m){
+  if(isParc(f)){ if(!parcMonths(f).includes(m)) return []; }
   const [y,mo]=m.split('-').map(Number), days=new Date(y,mo,0).getDate();
   if(f.freq!=='semanal') return [m+'-'+String(Math.min(+f.day||1,days)).padStart(2,'0')];
   const out=[]; for(let d=1;d<=days;d++){ const dt=new Date(y,mo-1,d); if(dt.getDay()===+f.wday) out.push(isoD(dt)); } return out;
 }
 const fxMonthAmt=(f,m)=>(+f.amount||0)*fxDates(f,m).length;
-const fxPaidAmt=(f,m)=>f.freq==='semanal'?(+f.amount||0)*fxDates(f,m).filter(d=>(f.paidWeeks||[]).includes(d)).length:((f.paidMonths||[]).includes(m)?(+f.amount||0):0);
+const fxPaidAmt=(f,m)=>isParc(f)?(fxDates(f,m).length&&(f.paidMonths||[]).includes(m)?(+f.amount||0):0):f.freq==='semanal'?(+f.amount||0)*fxDates(f,m).filter(d=>(f.paidWeeks||[]).includes(d)).length:((f.paidMonths||[]).includes(m)?(+f.amount||0):0);
 function fxOnDay(f,iso){ if(f.freq==='semanal') return new Date(iso+'T12:00').getDay()===+f.wday;
+  if(isParc(f)&&!parcMonths(f).includes(iso.slice(0,7))) return false;
   const [y,mo,d]=iso.split('-').map(Number), days=new Date(y,mo,0).getDate(); return +f.day===d||(+f.day>days&&d===days); }
 // semanal: ocorrências vencidas e não pagas até hoje (inclui hoje)
 function fxPend(f){ const t=today(); if(f.freq!=='semanal') return [];
@@ -1562,12 +1679,13 @@ function renderRbAlert(){
   const el=$('rbAlert'); if(!me||!isRB()){ el.classList.add('hide'); return; }
   const t=today(), items=[];
   fxRb.forEach(f=>{ if(f.freq==='semanal'){ const p=fxPend(f); if(p.length) items.push(`<b>${esc(f.name)}</b> ${p.includes(t)&&p.length===1?'vence hoje':(p.length+(p.length>1?' semanas em aberto':' semana em aberto'))} · ${esc(fmt(f.amount*p.length,f.currency))}`); }
-    else { const m=t.slice(0,7); if(+f.day===+t.slice(8,10)&&!(f.paidMonths||[]).includes(m)) items.push(`<b>${esc(f.name)}</b> vence hoje · ${esc(fmt(f.amount,f.currency))}`); } });
+    else { const m=t.slice(0,7); if(fxOnDay(f,t)&&!(f.paidMonths||[]).includes(m)) items.push(`<b>${esc(f.name)}</b> vence hoje · ${esc(fmt(f.amount,f.currency))}`); } });
   if(!items.length){ el.classList.add('hide'); return; }
   el.innerHTML='<span style="font-size:22px">🔔</span><div>'+items.join('<br>')+'<div class="mut" style="font-size:12px">Toque para abrir os fixos da RB</div></div>'; el.classList.remove('hide');
 }
 $('rbAlert').onclick=()=>{ document.querySelector('#mainNav [data-tab=rb]').click(); setRbView('fix'); };
-$('rbFxFreq').onchange=()=>{ const w=$('rbFxFreq').value==='semanal'; $('rbFxDayBox').classList.toggle('hide',w); $('rbFxWdBox').classList.toggle('hide',!w); $('rbFxAmtLbl').textContent=w?'Valor por semana':'Valor mensal'; };
+$('rbFxFreq').onchange=()=>{ const w=$('rbFxFreq').value==='semanal'; $('rbFxDayBox').classList.toggle('hide',w); $('rbFxWdBox').classList.toggle('hide',!w); $('rbFxAmtLbl').textContent=w?'Valor por semana':'Valor mensal'; rbParcUpd(); };
+const rbParcUpd=parcForm('rbFx','rbFxFreq','rbFxAmtBox',null);
 function setRbView(v){
   rbView=v;
   $('inicio').classList.toggle('hide',v!=='home'); $('rbMes').classList.toggle('hide',v!=='mes'); $('rbFix').classList.toggle('hide',v!=='fix');
@@ -1630,6 +1748,7 @@ function renderRbFix(){
   const rows=[...fxRb].sort((a,b)=>(a.day||0)-(b.day||0));
   const rows2=[...fxRb].sort((a,b)=>(a.freq==='semanal'?-1:0)-(b.freq==='semanal'?-1:0)||(a.day||0)-(b.day||0));
   $('rbFxList').innerHTML=rows2.length?rows2.map(f=>{
+    if(isParc(f)) return parcRow(f,'');
     if(f.freq==='semanal'){
       const pend=fxPend(f), t=today(), ds=fxDates(f,m), pagas=ds.filter(d=>(f.paidWeeks||[]).includes(d)).length;
       const tag=pend.length?(pend.length===1&&pend[0]===t?'<span class="tag due">vence hoje</span>':'<span class="tag late">'+pend.length+(pend.length>1?' semanas':' semana')+' em aberto</span>'):'<span class="tag ok">em dia</span>';
@@ -1645,6 +1764,7 @@ function renderRbFix(){
       <div class="hacts"><button class="ghost" data-rbpay="${esc(f.id)}">${p?'↩ Desmarcar':'✓ Marcar pago'}</button><button class="ghost" data-rbdel="${esc(f.id)}">🗑 Apagar</button></div></div>`;}).join(''):'<div class="mut">Nada por aqui.</div>';
   const find=id=>fxRb.find(x=>x.id===id), clean=f=>{const c={...f};delete c._tipo;return c;};
   const arm=b=>{if(b.dataset.armed)return true;b.dataset.armed=1;b.textContent='confirmar?';setTimeout(()=>{delete b.dataset.armed;},4000);return false;};
+  bindParc($('rbFxList')); parcModalRender();
   $('rbFxList').querySelectorAll('[data-rbpay]').forEach(b=>b.onclick=async()=>{const f=find(b.dataset.rbpay);if(!f)return;const st=new Set(f.paidMonths||[]);st.has(m)?st.delete(m):st.add(m);
     try{await setDoc(rbFxRef(f),{...clean(f),paidMonths:[...st]});}catch(e){b.textContent='erro';}});
   $('rbFxList').querySelectorAll('[data-rbwpay]').forEach(b=>b.onclick=async()=>{const f=find(b.dataset.rbwpay);if(!f)return;const p=fxPend(f);if(!p.length)return;
@@ -1655,8 +1775,14 @@ function renderRbFix(){
     try{await deleteDoc(rbFxRef(f));}catch(e){b.textContent='erro';}});
 }
 $('rbFxSave').onclick=()=>{
-  const name=$('rbFxName').value.trim(), amount=parseFloat($('rbFxAmount').value), day=parseInt($('rbFxDay').value,10), sem=$('rbFxFreq').value==='semanal';
+  const name=$('rbFxName').value.trim(), day=parseInt($('rbFxDay').value,10), sem=$('rbFxFreq').value==='semanal', parc=$('rbFxFreq').value==='parcelado';
+  let amount=parseFloat($('rbFxAmount').value);
   if(!name){$('rbFxMsg').textContent='Dê um nome à conta.';return;}
+  if(parc){ const r=parcRead('rbFx'); if(r.err){$('rbFxMsg').textContent=r.err;return;}
+    if(!(day>=1&&day<=31)){$('rbFxMsg').textContent='Dia entre 1 e 31.';return;}
+    const f={id:uid(),name,currency:$('rbFxCur').value,day,by:me.uid,createdAt:new Date().toISOString(),...r};
+    setDoc(rbFxRef(f),f).catch(e=>{$('rbFxMsg').textContent='Erro: '+(e.code||e.message);});
+    $('rbFxMsg').textContent='Parcelamento da RB adicionado ✓ — toque nele para ver os detalhes'; ['rbFxDay','rbFxName'].forEach(i=>$(i).value=''); parcReset('rbFx'); $('rbFxFreq').value='mensal'; $('rbFxFreq').onchange(); return; }
   if(!(amount>0)){$('rbFxMsg').textContent='Informe o valor.';return;}
   if(!sem&&!(day>=1&&day<=31)){$('rbFxMsg').textContent='Dia entre 1 e 31.';return;}
   const f=sem?{id:uid(),name,amount,currency:$('rbFxCur').value,freq:'semanal',wday:+$('rbFxWd').value,by:me.uid,paidWeeks:[],createdAt:today()+'T00:00:00.000Z'}
@@ -1671,7 +1797,7 @@ const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='M
 const isStandalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 const pushOk=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
 const pushOnLS=()=>{try{return localStorage.getItem('pushOn')==='1';}catch(_){return false;}};
-function pushBills(){ const m=a=>(f=>({id:f.id,name:f.name,amount:f.amount,currency:f.currency,freq:f.freq||'mensal',wday:f.wday,day:f.day,paidWeeks:f.paidWeeks||[],paidMonths:f.paidMonths||[],area:a}));
+function pushBills(){ const m=a=>(f=>({id:f.id,name:f.name,amount:f.amount,currency:f.currency,freq:f.freq||'mensal',wday:f.wday,day:f.day,start:f.start||'',n:+f.n||0,paidWeeks:f.paidWeeks||[],paidMonths:f.paidMonths||[],area:a}));
   return [...fxRb.map(m('rb')),...fxMeus.map(m('eu')),...fxCasal.map(m('casal'))]; }
 async function pushPost(path,body){ const r=await fetch(PUSH+path,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+await me.getIdToken()},body:JSON.stringify(body||{})}); const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error||('erro '+r.status)); return j; }
 function pushUI(msg){
@@ -1747,7 +1873,7 @@ $('bkNow').onclick=async()=>{ $('bkStatus').textContent='Enviando…'; try{ awai
 
 /* ---------- voltar (botões + gesto de voltar do celular) ---------- */
 $('formBack').onclick=$('formBack2').onclick=()=>{ $('formWrap').classList.add('hide'); endEdit(); };
-const LAYERS=['formWrap','camModal','dayModal','shareModal','setModal','fotoModal'];
+const LAYERS=['formWrap','camModal','dayModal','shareModal','setModal','fotoModal','parcModal'];
 const layerObs=new MutationObserver(ms=>{
   const seen=new Set(), opens=[], closes=[];
   ms.forEach(m=>{ const el=m.target; if(seen.has(el)) return; seen.add(el); const open=!el.classList.contains('hide');
