@@ -1210,13 +1210,15 @@ function renderHist(){
        <div class="mut">${esc(r.date)} · ${tipo}</div></div>
      <b class="hamt">${esc(fmt(r.amount,r.currency))}${r._tipo==='rb'&&r.currency!=='EUR'&&r.eur>0?`<small class="mut" style="display:block;font-size:11px;font-weight:500">≈ ${esc(fmt(r.eur,'EUR'))}</small>`:''}</b>
      ${r.foto&&(r._tipo==='casal'||r._tipo==='parc')&&!mine?`<div class="hacts"><button class="ghost" data-foto="${esc(r.id)}" data-t="${r._tipo}">🧾 Ver nota</button></div>`:''}
-     ${mine?`<div class="hacts">${r.foto?`<button class="ghost" data-foto="${esc(r.id)}" data-t="${r._tipo}">🧾 Ver nota</button>`:''}${r._tipo==='casal'?`<button class="ghost" data-move="${esc(r.id)}">🔒 Só meu</button>`:''}<button class="ghost" data-edit="${esc(r.id)}" data-t="${r._tipo}">✏️ Editar</button><button class="ghost" data-del="${esc(r.id)}" data-t="${r._tipo}">🗑 Apagar</button></div>`:''}</div>`;
+     ${mine?`<div class="hacts">${r.foto?`<button class="ghost" data-foto="${esc(r.id)}" data-t="${r._tipo}">🧾 Ver nota</button>`:''}${r._tipo==='casal'?`<button class="ghost" data-move="${esc(r.id)}">🔒 Só meu</button>`:''}${r._tipo==='eu'?`<button class="ghost" data-tocasal="${esc(r.id)}">👫 P/ casal</button>`:''}<button class="ghost" data-edit="${esc(r.id)}" data-t="${r._tipo}">✏️ Editar</button><button class="ghost" data-del="${esc(r.id)}" data-t="${r._tipo}">🗑 Apagar</button></div>`:''}</div>`;
   }).join('')+'</div>';
   const find=(id,t)=>[...all(),...rbRows,...parcRows].find(x=>x.id===id&&(!t||x._tipo===t));
   const arm=b=>{if(b.dataset.armed)return true;b.dataset.armed=1;b.textContent='confirmar?';setTimeout(()=>{delete b.dataset.armed;},4000);return false;};
   $('histOut').querySelectorAll('[data-foto]').forEach(b=>b.onclick=()=>{const r=find(b.dataset.foto,b.dataset.t); if(r) openFoto(r);});
   $('histOut').querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{const r=find(b.dataset.edit,b.dataset.t); if(r) openEdit(r);});
   $('histOut').querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{if(!arm(b))return;const r=find(b.dataset.del,b.dataset.t);if(r) await delRow(r).catch(e=>b.textContent='erro');});
+  $('histOut').querySelectorAll('[data-tocasal]').forEach(b=>b.onclick=async()=>{if(!arm(b))return;const r=find(b.dataset.tocasal,'eu');if(!r)return;
+    try{await moveFoto(r,'casal');await saveRow({...r,scope:'casal'});await delRow(r);}catch(e){b.textContent='erro';}});
   $('histOut').querySelectorAll('[data-move]').forEach(b=>b.onclick=async()=>{if(!arm(b))return;const r=find(b.dataset.move,'casal');if(!r)return;
     try{await moveFoto(r,'eu');await saveRow({...r,scope:'eu'});await delRow(r);}catch(e){b.textContent='erro';}});
 }
@@ -1247,13 +1249,14 @@ function renderDay(){
     return `<div class="dcard"><div class="top"><b>${esc(r.store)}<span class="pill ${r._tipo==='eu'?'eu':(r._tipo==='parc'?'parc':'')}">${r._tipo==='casal'?'👫 casal':(r._tipo==='parc'?'👁 de '+esc(partnerName()):(r._tipo==='rb'?'💼 RB':'🔒 só meu'))}</span></b><span class="amt">${esc(fmt(r.amount,r.currency))}${r._tipo==='rb'&&r.currency!=='EUR'&&r.eur>0?`<small class="mut" style="display:block;font-size:11px;font-weight:500;text-align:right">≈ ${esc(fmt(r.eur,'EUR'))}</small>`:''}</span></div>
       <div class="meta">${esc(r.category||'')} · ${esc(splitNec(r).map(x=>x[0]).join(' / '))}${hora?' · '+esc(hora):''}<br>${esc(who)}${r.desc?' · '+esc(r.desc):''}</div>${items}
       ${r.foto&&(r._tipo==='casal'||r._tipo==='parc')&&!mine?`<div class="acts"><button class="ghost" data-dfoto="${esc(r.id)}" data-t="${r._tipo}">🧾 Ver nota</button></div>`:''}
-      ${mine?`<div class="acts">${r.foto?`<button class="ghost" data-dfoto="${esc(r.id)}" data-t="${r._tipo}">🧾 Ver nota</button>`:''}${r._tipo==='casal'?`<button class="ghost" data-dmove="${esc(r.id)}">🔒 Só meu</button>`:''}<button class="ghost" data-dedit="${esc(r.id)}" data-t="${r._tipo}">✏️ Editar</button><button class="ghost" data-ddel="${esc(r.id)}" data-t="${r._tipo}">🗑 Apagar</button></div>`:''}</div>`;
+      ${mine?`<div class="acts">${r.foto?`<button class="ghost" data-dfoto="${esc(r.id)}" data-t="${r._tipo}">🧾 Ver nota</button>`:''}${r._tipo==='casal'?`<button class="ghost" data-dmove="${esc(r.id)}">🔒 Só meu</button>`:''}${r._tipo==='eu'?`<button class="ghost" data-dtocasal="${esc(r.id)}">👫 P/ casal</button>`:''}<button class="ghost" data-dedit="${esc(r.id)}" data-t="${r._tipo}">✏️ Editar</button><button class="ghost" data-ddel="${esc(r.id)}" data-t="${r._tipo}">🗑 Apagar</button></div>`:''}</div>`;
   }).join('');
   const find=(id,t)=>[...all(),...rbRows,...parcRows].find(x=>x.id===id&&(!t||x._tipo===t));
   const arm=b=>{if(b.dataset.armed)return true;b.dataset.armed=1;b.textContent='confirmar?';setTimeout(()=>{delete b.dataset.armed;},4000);return false;};
   $('dayList').querySelectorAll('[data-dfoto]').forEach(b=>b.onclick=()=>{const r=find(b.dataset.dfoto,b.dataset.t); if(r) openFoto(r);});
   $('dayList').querySelectorAll('[data-dedit]').forEach(b=>b.onclick=()=>{const r=find(b.dataset.dedit,b.dataset.t); if(r) openEdit(r);});
   $('dayList').querySelectorAll('[data-ddel]').forEach(b=>b.onclick=async()=>{if(!arm(b))return;const r=find(b.dataset.ddel,b.dataset.t);if(r) await delRow(r).catch(()=>b.textContent='erro');});
+  $('dayList').querySelectorAll('[data-dtocasal]').forEach(b=>b.onclick=async()=>{if(!arm(b))return;const r=find(b.dataset.dtocasal,'eu');if(!r)return;try{await moveFoto(r,'casal');await saveRow({...r,scope:'casal'});await delRow(r);}catch(e){b.textContent='erro';}});
   $('dayList').querySelectorAll('[data-dmove]').forEach(b=>b.onclick=async()=>{if(!arm(b))return;const r=find(b.dataset.dmove,'casal');if(!r)return;try{await moveFoto(r,'eu');await saveRow({...r,scope:'eu'});await delRow(r);}catch(e){b.textContent='erro';}});
 }
 
